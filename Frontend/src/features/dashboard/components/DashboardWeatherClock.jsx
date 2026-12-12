@@ -53,9 +53,9 @@ function getSkyType(weather, deviceIsNight = false) {
         : null;
 
   const isNight =
-    raw.includes("night") ||
-    raw.includes("moon") ||
-    (dayFlag !== null ? !dayFlag : deviceIsNight);
+    dayFlag !== null
+      ? !dayFlag
+      : raw.includes("night") || raw.includes("moon") || deviceIsNight;
 
   if (
     raw.includes("thunder") ||
@@ -65,11 +65,15 @@ function getSkyType(weather, deviceIsNight = false) {
     return isNight ? "storm-night" : "storm";
   }
   if (
-    raw.includes("rain") ||
-    raw.includes("drizzle") ||
-    raw.includes("shower") ||
     raw.includes("snow") ||
     raw.includes("sleet")
+  ) {
+    return isNight ? "snow-night" : "snow";
+  }
+  if (
+    raw.includes("rain") ||
+    raw.includes("drizzle") ||
+    raw.includes("shower")
   ) {
     return isNight ? "rain-night" : "rain";
   }
@@ -89,6 +93,12 @@ const RAIN_DROPS = Array.from({ length: 14 }, (_, i) => ({
   "--x": `${14 + ((i * 31) % 86)}%`,
   "--d": ((i * 0.618) % 1).toFixed(3),
   "--len": `${11 + ((i * 5) % 8)}px`,
+}));
+
+const SNOW_FLAKES = Array.from({ length: 12 }, (_, i) => ({
+  "--x": `${10 + ((i * 37) % 84)}%`,
+  "--d": ((i * 0.583) % 1).toFixed(3),
+  "--size": `${4 + ((i * 3) % 4)}px`,
 }));
 
 const isNightHour = (date) => {
@@ -118,18 +128,33 @@ const useDeviceIsNight = () => {
   return deviceIsNight;
 };
 
-// Cached/stale payloads can carry a renamed or missing icon — fall back to a
-// known-good asset instead of rendering a broken image.
+// Cached/stale payloads can carry a renamed or missing icon. The component is
+// keyed on the icon name by its caller, so a later icon change remounts it with
+// fresh state instead of leaving a previously hidden image hidden forever.
 const FALLBACK_ICON = "/weather-icons/partly-cloudy-day.svg";
-const handleIconError = (event) => {
-  const img = event.currentTarget;
-  if (img.dataset.fallback === "1") {
-    img.style.display = "none";
-    return;
-  }
-  img.dataset.fallback = "1";
-  img.src = FALLBACK_ICON;
-};
+
+function WeatherIcon({ icon }) {
+  const [src, setSrc] = useState(`/weather-icons/${icon}`);
+  const [hidden, setHidden] = useState(false);
+
+  if (hidden) return null;
+
+  return (
+    <img
+      src={src}
+      alt=""
+      aria-hidden="true"
+      onError={() => {
+        if (src === FALLBACK_ICON) {
+          setHidden(true);
+          return;
+        }
+        setSrc(FALLBACK_ICON);
+      }}
+      className="h-12 w-12 object-contain shrink-0 drop-shadow-md"
+    />
+  );
+}
 
 export const DashboardWeatherClock = () => {
   const { weather, loading, error, offline, retryWeather } = useWeather();
@@ -149,7 +174,7 @@ export const DashboardWeatherClock = () => {
     <div
       className={`wx-banner-widget w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 shrink-0 transition-colors duration-500 ${
         hasActiveSky
-          ? "pt-5 pb-4 px-5 sm:py-5 sm:pl-16 sm:pr-6 text-white"
+          ? "pt-5 pb-4 px-5 sm:py-5 sm:pl-16 sm:pr-6 text-white rounded-b-xl sm:rounded-b-none sm:rounded-r-xl"
           : "border-t border-slate-100 pt-3 mt-3 px-6 pb-5 sm:border-t-0 sm:py-5 sm:pr-6 sm:pl-0 sm:mt-0"
       }`}
     >
@@ -224,6 +249,26 @@ export const DashboardWeatherClock = () => {
             </span>
             <span className="wx-banner-flash" />
           </div>
+
+          {/* 9. Snow Day */}
+          <div className="wx-banner-sky" data-key="snow">
+            <span className="wx-banner-blob wx-banner-blob--cloud" />
+            <span className="wx-banner-snow">
+              {SNOW_FLAKES.map((style, idx) => (
+                <span key={idx} style={style} />
+              ))}
+            </span>
+          </div>
+
+          {/* 10. Snow Night */}
+          <div className="wx-banner-sky" data-key="snow-night">
+            <span className="wx-banner-blob wx-banner-blob--night-cloud" />
+            <span className="wx-banner-snow">
+              {SNOW_FLAKES.map((style, idx) => (
+                <span key={idx} style={style} />
+              ))}
+            </span>
+          </div>
         </div>
       )}
 
@@ -269,13 +314,7 @@ export const DashboardWeatherClock = () => {
         </div>
       ) : weather ? (
         <div className="flex items-center gap-2 min-w-0">
-          <img
-            src={`/weather-icons/${weather.icon}`}
-            alt=""
-            aria-hidden="true"
-            onError={handleIconError}
-            className="h-12 w-12 object-contain shrink-0 drop-shadow-md"
-          />
+          <WeatherIcon key={weather.icon} icon={weather.icon} />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span

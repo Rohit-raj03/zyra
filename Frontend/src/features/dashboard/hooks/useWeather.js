@@ -8,8 +8,16 @@ const CACHE_CHECK_INTERVAL_MS = 60 * 1000; // 1 minute
 const FETCH_TIMEOUT_MS = 10000; // 10 seconds
 const GEO_TIMEOUT_MS = 5000; // 5 seconds
 const GEO_SAFETY_TIMEOUT_MS = GEO_TIMEOUT_MS + 1000;
-const IP_LOOKUP_URL = "https://get.geojs.io/v1/ip/geo.json";
-const IP_LOOKUP_TIMEOUT_MS = 4000; // 4 seconds
+// ipwho.is resolves this region far more reliably than geojs.io, which has been
+// observed reporting a different city for the same public IP. geojs.io is kept
+// as a secondary source in case the primary provider is temporarily down.
+const IP_LOOKUP_SOURCES = [
+  "https://ipwho.is/",
+  "https://get.geojs.io/v1/ip/geo.json",
+];
+const IP_LOOKUP_TIMEOUT_MS = 4000; // total budget across all sources
+const IP_LOOKUP_SOURCE_TIMEOUT_MS = 2500; // per-source budget
+const GEOCODE_TIMEOUT_MS = 4000; // reverse geocoding must not delay weather
 
 const RAIN_CODES = new Set([
   51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82,
@@ -202,34 +210,46 @@ export const fetchIpCoordinates = async ({
 } = {}) => {
   if (typeof fetchImpl !== "function" || signal?.aborted) return null;
 
-  const controller = new AbortController();
-  const onAbort = () => controller.abort();
-  if (signal) {
-    signal.addEventListener("abort", onAbort, { once: true });
-  }
-  const timeoutId = globalThis.setTimeout(
-    () => controller.abort(),
-    IP_LOOKUP_TIMEOUT_MS
-  );
+  const deadline = Date.now() + IP_LOOKUP_TIMEOUT_MS;
 
-  try {
-    const res = await fetchImpl(IP_LOOKUP_URL, {
-      signal: controller.signal,
-    });
-    if (!res?.ok) return null;
-    const json = await res.json();
-    const lat = Number(json?.latitude);
-    const lon = Number(json?.longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-    return { lat, lon };
-  } catch {
-    return null;
-  } finally {
-    globalThis.clearTimeout(timeoutId);
+  for (const url of IP_LOOKUP_SOURCES) {
+    if (signal?.aborted) return null;
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return null;
+
+    const controller = new AbortController();
+    const onAbort = () => controller.abort();
     if (signal) {
-      signal.removeEventListener("abort", onAbort);
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
+    const timeoutId = globalThis.setTimeout(
+      () => controller.abort(),
+      Math.min(remaining, IP_LOOKUP_SOURCE_TIMEOUT_MS)
+    );
+
+    try {
+      const res = await fetchImpl(url, {
+        signal: controller.signal,
+      });
+      if (!res?.ok) continue;
+      const json = await res.json();
+      // ipwho.is returns `success: false` with a 200 status for failures.
+      if (json?.success === false) continue;
+      const lat = Number(json?.latitude);
+      const lon = Number(json?.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      return { lat, lon };
+    } catch {
+      // Try the next provider before falling back to cache/timezone.
+    } finally {
+      globalThis.clearTimeout(timeoutId);
+      if (signal) {
+        signal.removeEventListener("abort", onAbort);
+      }
     }
   }
+
+  return null;
 };
 
 export const resolveCoordinates = ({
@@ -394,7 +414,7 @@ const isBrowserOffline = (navigatorObj) =>
 /**
  * Pure weather loader supporting immediate offline short-circuit, geolocation denial
  * fallback (IP location -> last-known cached coords -> timezone/default coords), and
- * `Promise.allSettled` across Open-Meteo + BigDataCloud reverse geocoding.
+ * parallel Open-Meteo weather + api-bdc.io reverse geocoding.
  */
 export async function loadWeatherData({
   signal,
@@ -434,17 +454,30 @@ export async function loadWeatherData({
 
     const { lat, lon, source } = coords;
 
-    // The fetch timeout budget starts only once geolocation has settled, so a
-    // slow permission prompt can't eat into the Open-Meteo/reverse-geocode window.
-    const fetchController = new AbortController();
-    const abortFetch = () => fetchController.abort();
-    const fetchTimeoutId =
+    // Both timeout budgets start only once geolocation has settled, so a slow
+    // permission prompt can't eat into the API window. Weather and reverse
+    // geocoding use separate controllers: a slow geocoder (8.5s observed) must
+    // never abort a weather response that is already available.
+    const weatherController = new AbortController();
+    const geocodeController = new AbortController();
+    const abortFetch = () => {
+      weatherController.abort();
+      geocodeController.abort();
+    };
+    const weatherTimeoutId =
       typeof fetchTimeoutMs === "number" && fetchTimeoutMs >= 0
-        ? globalThis.setTimeout(abortFetch, fetchTimeoutMs)
+        ? globalThis.setTimeout(
+            () => weatherController.abort(),
+            fetchTimeoutMs
+          )
         : null;
+    const geocodeTimeoutId = globalThis.setTimeout(
+      () => geocodeController.abort(),
+      GEOCODE_TIMEOUT_MS
+    );
     if (signal) {
       if (signal.aborted) {
-        fetchController.abort();
+        abortFetch();
       } else {
         signal.addEventListener("abort", abortFetch, { once: true });
       }
@@ -462,22 +495,22 @@ export async function loadWeatherData({
         lat
       )}&longitude=${encodeURIComponent(lon)}&localityLanguage=en`;
 
-      const [weatherSettled, geoSettled] = await Promise.allSettled([
-        fetchImpl(weatherUrl, { signal: fetchController.signal }),
-        fetchImpl(geoUrl, { signal: fetchController.signal }).then((res) =>
-          res.ok ? res.json() : null
-        ),
-      ]);
+      // Reverse geocoding runs in parallel but can never fail the weather load:
+      // it has its own timeout and falls back to the last known location.
+      const geoPromise = fetchImpl(geoUrl, {
+        signal: geocodeController.signal,
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null);
+
+      const weatherRes = await fetchImpl(weatherUrl, {
+        signal: weatherController.signal,
+      });
 
       if (signal?.aborted) {
         throw createAbortError();
       }
 
-      if (weatherSettled.status !== "fulfilled") {
-        throw weatherSettled.reason || new Error("Weather API request failed");
-      }
-
-      const weatherRes = weatherSettled.value;
       if (!weatherRes?.ok) {
         throw new Error(`Weather API error: ${weatherRes?.status}`);
       }
@@ -488,10 +521,12 @@ export async function loadWeatherData({
         throw new Error("Invalid weather payload");
       }
 
-      const geoResult =
-        geoSettled.status === "fulfilled" ? geoSettled.value : null;
+      const geoResult = await geoPromise;
       const mapped = mapWeatherCode(current.weather_code, current.is_day);
-      const location = formatLocation(geoResult);
+      // Keep the last known location when the geocoder is slow or unavailable,
+      // so a transient reverse-geocode failure doesn't blank the widget.
+      const location =
+        formatLocation(geoResult) || readCache(true)?.location || "";
 
       const nextWeather = {
         temperature: Math.round(current.temperature_2m),
@@ -506,9 +541,10 @@ export async function loadWeatherData({
       writeCache(nextWeather, source === "geolocation" ? { lat, lon } : null);
       return { weather: nextWeather, error: false, fromCache: false };
     } finally {
-      if (fetchTimeoutId !== null) {
-        globalThis.clearTimeout(fetchTimeoutId);
+      if (weatherTimeoutId !== null) {
+        globalThis.clearTimeout(weatherTimeoutId);
       }
+      globalThis.clearTimeout(geocodeTimeoutId);
       if (signal) {
         signal.removeEventListener("abort", abortFetch);
       }
@@ -527,7 +563,7 @@ export async function loadWeatherData({
 
 /**
  * Lightweight hook fetching current weather from Open-Meteo and city/state
- * via BigDataCloud reverse geocoding with browser geolocation, offline fallback,
+ * via api-bdc.io reverse geocoding with browser geolocation, offline fallback,
  * online auto-recovery, and 30-min cache.
  */
 export function useWeather() {

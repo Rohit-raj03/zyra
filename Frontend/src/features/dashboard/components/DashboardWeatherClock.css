@@ -67,8 +67,31 @@
 .wx-banner-sky-wrap[data-wx="rain-night"] .wx-banner-sky[data-key="rain-night"],
 .wx-banner-sky-wrap[data-wx="storm"] .wx-banner-sky[data-key="storm"],
 .wx-banner-sky-wrap[data-wx="storm-night"]
-  .wx-banner-sky[data-key="storm-night"] {
+  .wx-banner-sky[data-key="storm-night"],
+.wx-banner-sky-wrap[data-wx="snow"] .wx-banner-sky[data-key="snow"],
+.wx-banner-sky-wrap[data-wx="snow-night"] .wx-banner-sky[data-key="snow-night"] {
   opacity: 1;
+}
+
+/* Only the active layer keeps animating. The other nine layers stay opaque at
+   opacity 0 but would otherwise keep running their blob/rain/flash animations
+   forever, burning compositing work for nothing. */
+.wx-banner-sky * {
+  animation-play-state: paused;
+}
+.wx-banner-sky-wrap[data-wx="clear"] .wx-banner-sky[data-key="clear"] *,
+.wx-banner-sky-wrap[data-wx="night"] .wx-banner-sky[data-key="night"] *,
+.wx-banner-sky-wrap[data-wx="cloudy"] .wx-banner-sky[data-key="cloudy"] *,
+.wx-banner-sky-wrap[data-wx="cloudy-night"]
+  .wx-banner-sky[data-key="cloudy-night"] *,
+.wx-banner-sky-wrap[data-wx="rain"] .wx-banner-sky[data-key="rain"] *,
+.wx-banner-sky-wrap[data-wx="rain-night"] .wx-banner-sky[data-key="rain-night"] *,
+.wx-banner-sky-wrap[data-wx="storm"] .wx-banner-sky[data-key="storm"] *,
+.wx-banner-sky-wrap[data-wx="storm-night"]
+  .wx-banner-sky[data-key="storm-night"] *,
+.wx-banner-sky-wrap[data-wx="snow"] .wx-banner-sky[data-key="snow"] *,
+.wx-banner-sky-wrap[data-wx="snow-night"] .wx-banner-sky[data-key="snow-night"] * {
+  animation-play-state: running;
 }
 
 /* 1. Clear Day Sky */
@@ -137,6 +160,26 @@
     rgba(6, 9, 16, 0.98) 0%,
     #0f172a 60%,
     #1e1b4b 100%
+  );
+}
+
+/* 9. Snow Day Sky */
+.wx-banner-sky[data-key="snow"] {
+  background: linear-gradient(
+    135deg,
+    rgba(148, 163, 184, 0.92) 0%,
+    #cbd5e1 60%,
+    #e2e8f0 100%
+  );
+}
+
+/* 10. Snow Night Sky */
+.wx-banner-sky[data-key="snow-night"] {
+  background: linear-gradient(
+    135deg,
+    rgba(15, 23, 42, 0.97) 0%,
+    #1e293b 55%,
+    #334155 100%
   );
 }
 
@@ -287,6 +330,31 @@
   }
 }
 
+/* Snow Flurries */
+.wx-banner-snow {
+  position: absolute;
+  inset: 0;
+}
+.wx-banner-snow > span {
+  position: absolute;
+  top: -12px;
+  left: var(--x);
+  width: var(--size, 5px);
+  height: var(--size, 5px);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.88);
+  animation: wx-banner-snowfall 6.5s linear infinite;
+  animation-delay: calc(6.5s * var(--d) * -1);
+}
+@keyframes wx-banner-snowfall {
+  from {
+    transform: translate3d(0, -12px, 0);
+  }
+  to {
+    transform: translate3d(18px, 120px, 0);
+  }
+}
+
 /* Lightning Flash */
 .wx-banner-flash {
   position: absolute;
@@ -319,11 +387,13 @@
 @media (prefers-reduced-motion: reduce) {
   .wx-banner-blob,
   .wx-banner-rain > span,
+  .wx-banner-snow > span,
   .wx-banner-flash,
   .wx-banner-stars {
     animation: none !important;
   }
   .wx-banner-rain,
+  .wx-banner-snow,
   .wx-banner-flash {
     display: none;
   }
