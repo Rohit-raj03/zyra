@@ -2,10 +2,14 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { createAbortError, isAbortError } from "../utils/requestCache.js";
 
 export const WEATHER_CACHE_KEY = "agentrateam_weather_cache";
+const CACHE_SCHEMA_VERSION = 2;
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const CACHE_CHECK_INTERVAL_MS = 60 * 1000; // 1 minute
 const FETCH_TIMEOUT_MS = 10000; // 10 seconds
 const GEO_TIMEOUT_MS = 5000; // 5 seconds
 const GEO_SAFETY_TIMEOUT_MS = GEO_TIMEOUT_MS + 1000;
+const IP_LOOKUP_URL = "https://get.geojs.io/v1/ip/geo.json";
+const IP_LOOKUP_TIMEOUT_MS = 4000; // 4 seconds
 
 const RAIN_CODES = new Set([
   51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82,
@@ -35,6 +39,20 @@ const DEFAULT_FALLBACK_COORDS = { lat: 40.7128, lon: -74.006 };
 export const mapWeatherCode = (weatherCode, isDay = 1) => {
   const day = Boolean(isDay);
   const code = Number(weatherCode);
+
+  // `Number(null)` / `Number("")` coerce to 0, which would wrongly report
+  // "Clear Sky" for missing data. Treat non-finite/empty codes as unknown.
+  if (
+    weatherCode === null ||
+    weatherCode === undefined ||
+    weatherCode === "" ||
+    !Number.isFinite(code)
+  ) {
+    return {
+      icon: day ? "partly-cloudy-day.svg" : "partly-cloudy-night.svg",
+      label: "Pleasant",
+    };
+  }
 
   if (code === 0) {
     return {
@@ -75,6 +93,9 @@ export const readCachedWeather = (allowStale = false) => {
     const raw = localStorage.getItem(WEATHER_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
+    // Schema bump discards caches written before coordsSource tracking; their
+    // location may have come from a stale timezone/default fallback.
+    if (parsed?.schema !== CACHE_SCHEMA_VERSION) return null;
     const isFresh =
       typeof parsed?.timestamp === "number" &&
       Date.now() - parsed.timestamp < CACHE_TTL_MS;
@@ -102,6 +123,7 @@ export const readCachedTimestamp = () => {
     const raw = localStorage.getItem(WEATHER_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
+    if (parsed?.schema !== CACHE_SCHEMA_VERSION) return null;
     return typeof parsed?.timestamp === "number" ? parsed.timestamp : null;
   } catch {
     // Ignore storage read/parse errors
@@ -114,7 +136,12 @@ export const readCachedCoords = () => {
     const raw = localStorage.getItem(WEATHER_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
+    // Only trust coordinates proven to come from browser geolocation. Older
+    // caches wrote timezone/default fallback coords without a source marker and
+    // would otherwise pin the widget to the wrong city forever.
     if (
+      parsed?.schema === CACHE_SCHEMA_VERSION &&
+      parsed?.coordsSource === "geolocation" &&
       parsed?.coords &&
       typeof parsed.coords.lat === "number" &&
       typeof parsed.coords.lon === "number"
@@ -129,18 +156,22 @@ export const readCachedCoords = () => {
 
 export const writeCachedWeather = (data, coords = null) => {
   try {
-    const nextCoords =
+    const validCoords =
       coords &&
       typeof coords.lat === "number" &&
       typeof coords.lon === "number"
         ? coords
-        : readCachedCoords();
+        : null;
+    const nextCoords = validCoords || readCachedCoords();
     localStorage.setItem(
       WEATHER_CACHE_KEY,
       JSON.stringify({
+        schema: CACHE_SCHEMA_VERSION,
         timestamp: Date.now(),
         data,
-        ...(nextCoords ? { coords: nextCoords } : {}),
+        ...(nextCoords
+          ? { coords: nextCoords, coordsSource: "geolocation" }
+          : {}),
       })
     );
   } catch {
@@ -160,11 +191,54 @@ const getTimezoneFallbackCoords = () => {
   return DEFAULT_FALLBACK_COORDS;
 };
 
+/**
+ * City-level coordinates derived from the public IP address. Used only when the
+ * browser geolocation API is unavailable or denied, so the widget still follows
+ * the user's actual locality instead of the much coarser timezone fallback.
+ */
+export const fetchIpCoordinates = async ({
+  fetchImpl = globalThis.fetch,
+  signal,
+} = {}) => {
+  if (typeof fetchImpl !== "function" || signal?.aborted) return null;
+
+  const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  if (signal) {
+    signal.addEventListener("abort", onAbort, { once: true });
+  }
+  const timeoutId = globalThis.setTimeout(
+    () => controller.abort(),
+    IP_LOOKUP_TIMEOUT_MS
+  );
+
+  try {
+    const res = await fetchImpl(IP_LOOKUP_URL, {
+      signal: controller.signal,
+    });
+    if (!res?.ok) return null;
+    const json = await res.json();
+    const lat = Number(json?.latitude);
+    const lon = Number(json?.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    return { lat, lon };
+  } catch {
+    return null;
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+    if (signal) {
+      signal.removeEventListener("abort", onAbort);
+    }
+  }
+};
+
 export const resolveCoordinates = ({
   navigatorObj = typeof navigator !== "undefined" ? navigator : undefined,
   readCoordsFn = readCachedCoords,
   signal,
   geoTimeoutMs = GEO_SAFETY_TIMEOUT_MS,
+  fetchImpl = globalThis.fetch,
+  ipLookupFn,
 } = {}) => {
   if (signal?.aborted) {
     return Promise.reject(createAbortError());
@@ -172,6 +246,7 @@ export const resolveCoordinates = ({
 
   return new Promise((resolve, reject) => {
     let settled = false;
+    let fallbackStarted = false;
     let safetyTimerId = null;
     let onAbort = null;
 
@@ -185,15 +260,51 @@ export const resolveCoordinates = ({
       }
     };
 
-    const resolveOnce = (coords) => {
+    const resolveOnce = (coords, source) => {
       if (settled) return;
       settled = true;
       cleanup();
-      resolve(coords);
+      resolve({ ...coords, source });
     };
 
-    const fallback = () =>
-      resolveOnce(readCoordsFn() || getTimezoneFallbackCoords());
+    const fallback = () => {
+      if (settled || fallbackStarted) return;
+      fallbackStarted = true;
+
+      const lookupIp =
+        ipLookupFn ||
+        ((opts = {}) =>
+          fetchIpCoordinates({ fetchImpl, signal: opts.signal ?? signal }));
+
+      Promise.resolve()
+        .then(() => lookupIp({ signal }))
+        .then((ipCoords) => {
+          if (settled) return;
+          if (
+            ipCoords &&
+            typeof ipCoords.lat === "number" &&
+            typeof ipCoords.lon === "number"
+          ) {
+            resolveOnce(ipCoords, "ip");
+            return;
+          }
+          const cached = readCoordsFn();
+          if (cached) {
+            resolveOnce(cached, "cache");
+            return;
+          }
+          resolveOnce(getTimezoneFallbackCoords(), "timezone");
+        })
+        .catch(() => {
+          if (settled) return;
+          const cached = readCoordsFn();
+          if (cached) {
+            resolveOnce(cached, "cache");
+            return;
+          }
+          resolveOnce(getTimezoneFallbackCoords(), "timezone");
+        });
+    };
 
     if (!navigatorObj?.geolocation?.getCurrentPosition) {
       fallback();
@@ -221,22 +332,46 @@ export const resolveCoordinates = ({
       }, geoTimeoutMs);
     }
 
-    try {
-      navigatorObj.geolocation.getCurrentPosition(
-        (pos) => {
-          const lat = pos?.coords?.latitude;
-          const lon = pos?.coords?.longitude;
-          if (typeof lat === "number" && typeof lon === "number") {
-            resolveOnce({ lat, lon });
-          } else {
+    const startGeolocation = () => {
+      try {
+        navigatorObj.geolocation.getCurrentPosition(
+          (pos) => {
+            const lat = pos?.coords?.latitude;
+            const lon = pos?.coords?.longitude;
+            if (typeof lat === "number" && typeof lon === "number") {
+              resolveOnce({ lat, lon }, "geolocation");
+            } else {
+              fallback();
+            }
+          },
+          () => fallback(),
+          { timeout: GEO_TIMEOUT_MS, maximumAge: 600000 }
+        );
+      } catch {
+        fallback();
+      }
+    };
+
+    // A permission that is already denied stalls `getCurrentPosition` for the
+    // full timeout in some browsers. Detect that up front and jump straight to
+    // the IP/cache/timezone chain instead of waiting ~5 seconds.
+    const permissions = navigatorObj?.permissions;
+    if (permissions && typeof permissions.query === "function") {
+      Promise.resolve()
+        .then(() => permissions.query({ name: "geolocation" }))
+        .then((status) => {
+          if (settled) return;
+          if (status?.state === "denied") {
             fallback();
+            return;
           }
-        },
-        () => fallback(),
-        { timeout: GEO_TIMEOUT_MS, maximumAge: 600000 }
-      );
-    } catch {
-      fallback();
+          startGeolocation();
+        })
+        .catch(() => {
+          if (!settled) startGeolocation();
+        });
+    } else {
+      startGeolocation();
     }
   });
 };
@@ -244,12 +379,13 @@ export const resolveCoordinates = ({
 const formatLocation = (geoJson) => {
   const city = (geoJson?.city || geoJson?.locality || "").trim();
   const state = (geoJson?.principalSubdivision || "").trim();
+  const country = (geoJson?.countryName || "").trim();
   if (city && state) {
     return city.toLowerCase() === state.toLowerCase()
       ? city
       : `${city}, ${state}`;
   }
-  return city || state || "";
+  return city || state || country || "";
 };
 
 const isBrowserOffline = (navigatorObj) =>
@@ -257,8 +393,8 @@ const isBrowserOffline = (navigatorObj) =>
 
 /**
  * Pure weather loader supporting immediate offline short-circuit, geolocation denial
- * fallback (last-known cached coords -> timezone/default coords), and `Promise.allSettled`
- * across Open-Meteo + BigDataCloud reverse geocoding.
+ * fallback (IP location -> last-known cached coords -> timezone/default coords), and
+ * `Promise.allSettled` across Open-Meteo + BigDataCloud reverse geocoding.
  */
 export async function loadWeatherData({
   signal,
@@ -268,6 +404,8 @@ export async function loadWeatherData({
   writeCache = writeCachedWeather,
   readCoords = readCachedCoords,
   geoTimeoutMs,
+  fetchTimeoutMs = FETCH_TIMEOUT_MS,
+  ipLookupFn,
 } = {}) {
   if (signal?.aborted) {
     throw createAbortError();
@@ -286,62 +424,95 @@ export async function loadWeatherData({
       navigatorObj,
       readCoordsFn: readCoords,
       signal,
+      fetchImpl,
       ...(geoTimeoutMs !== undefined ? { geoTimeoutMs } : {}),
+      ...(ipLookupFn !== undefined ? { ipLookupFn } : {}),
     });
     if (signal?.aborted) {
       throw createAbortError();
     }
 
-    const { lat, lon } = coords;
-    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(
-      lat
-    )}&longitude=${encodeURIComponent(
-      lon
-    )}&current=temperature_2m,is_day,weather_code`;
+    const { lat, lon, source } = coords;
 
-    const geoUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
-      lat
-    )}&longitude=${encodeURIComponent(lon)}&localityLanguage=en`;
-
-    const [weatherSettled, geoSettled] = await Promise.allSettled([
-      fetchImpl(weatherUrl, { signal }),
-      fetchImpl(geoUrl, { signal }).then((res) => (res.ok ? res.json() : null)),
-    ]);
-
-    if (signal?.aborted) {
-      throw createAbortError();
+    // The fetch timeout budget starts only once geolocation has settled, so a
+    // slow permission prompt can't eat into the Open-Meteo/reverse-geocode window.
+    const fetchController = new AbortController();
+    const abortFetch = () => fetchController.abort();
+    const fetchTimeoutId =
+      typeof fetchTimeoutMs === "number" && fetchTimeoutMs >= 0
+        ? globalThis.setTimeout(abortFetch, fetchTimeoutMs)
+        : null;
+    if (signal) {
+      if (signal.aborted) {
+        fetchController.abort();
+      } else {
+        signal.addEventListener("abort", abortFetch, { once: true });
+      }
     }
 
-    if (weatherSettled.status !== "fulfilled") {
-      throw weatherSettled.reason || new Error("Weather API request failed");
+    try {
+      const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(
+        lat
+      )}&longitude=${encodeURIComponent(
+        lon
+      )}&current=temperature_2m,is_day,weather_code`;
+
+      // api-bdc.io avoids the 307 redirect that api.bigdatacloud.net returns.
+      const geoUrl = `https://api-bdc.io/data/reverse-geocode-client?latitude=${encodeURIComponent(
+        lat
+      )}&longitude=${encodeURIComponent(lon)}&localityLanguage=en`;
+
+      const [weatherSettled, geoSettled] = await Promise.allSettled([
+        fetchImpl(weatherUrl, { signal: fetchController.signal }),
+        fetchImpl(geoUrl, { signal: fetchController.signal }).then((res) =>
+          res.ok ? res.json() : null
+        ),
+      ]);
+
+      if (signal?.aborted) {
+        throw createAbortError();
+      }
+
+      if (weatherSettled.status !== "fulfilled") {
+        throw weatherSettled.reason || new Error("Weather API request failed");
+      }
+
+      const weatherRes = weatherSettled.value;
+      if (!weatherRes?.ok) {
+        throw new Error(`Weather API error: ${weatherRes?.status}`);
+      }
+
+      const json = await weatherRes.json();
+      const current = json?.current;
+      if (!current || typeof current.temperature_2m !== "number") {
+        throw new Error("Invalid weather payload");
+      }
+
+      const geoResult =
+        geoSettled.status === "fulfilled" ? geoSettled.value : null;
+      const mapped = mapWeatherCode(current.weather_code, current.is_day);
+      const location = formatLocation(geoResult);
+
+      const nextWeather = {
+        temperature: Math.round(current.temperature_2m),
+        isDay: Boolean(current.is_day),
+        icon: mapped.icon,
+        label: mapped.label,
+        location,
+      };
+
+      // Persist coordinates only when they came from real browser geolocation.
+      // Cached/timezone fallbacks must not pin future lookups to a wrong place.
+      writeCache(nextWeather, source === "geolocation" ? { lat, lon } : null);
+      return { weather: nextWeather, error: false, fromCache: false };
+    } finally {
+      if (fetchTimeoutId !== null) {
+        globalThis.clearTimeout(fetchTimeoutId);
+      }
+      if (signal) {
+        signal.removeEventListener("abort", abortFetch);
+      }
     }
-
-    const weatherRes = weatherSettled.value;
-    if (!weatherRes?.ok) {
-      throw new Error(`Weather API error: ${weatherRes?.status}`);
-    }
-
-    const json = await weatherRes.json();
-    const current = json?.current;
-    if (!current || typeof current.temperature_2m !== "number") {
-      throw new Error("Invalid weather payload");
-    }
-
-    const geoResult =
-      geoSettled.status === "fulfilled" ? geoSettled.value : null;
-    const mapped = mapWeatherCode(current.weather_code, current.is_day);
-    const location = formatLocation(geoResult);
-
-    const nextWeather = {
-      temperature: Math.round(current.temperature_2m),
-      isDay: Boolean(current.is_day),
-      icon: mapped.icon,
-      label: mapped.label,
-      location,
-    };
-
-    writeCache(nextWeather, coords);
-    return { weather: nextWeather, error: false, fromCache: false };
   } catch (err) {
     if (signal?.aborted || isAbortError(err, signal)) {
       throw err;
@@ -425,9 +596,10 @@ export function useWeather() {
   /**
    * The mount effect returns early while a fresh (<30 min) cache is present,
    * and nothing else ever re-fetches it — so without this the very first cache
-   * would be displayed for the entire session. Refreshes when the cache goes
-   * stale: on a 30-minute cadence while visible, and immediately whenever the
-   * tab becomes visible again.
+   * would be displayed for the entire session. Rechecks staleness every minute:
+   * refreshes once the 30-minute TTL lapses, retries when the cache is missing
+   * (failed first fetch / cleared storage), and immediately when the tab
+   * becomes visible again.
    */
   useEffect(() => {
     if (
@@ -441,8 +613,11 @@ export function useWeather() {
     const refreshIfStale = () => {
       if (loadingRef.current) return;
       const timestamp = readCachedTimestamp();
-      if (timestamp === null) return;
-      if (Date.now() - timestamp < CACHE_TTL_MS) return; // still fresh
+      // `null` means the initial fetch failed or the cache was cleared. Retry
+      // instead of waiting a full TTL for a timestamp that will never appear.
+      if (timestamp !== null && Date.now() - timestamp < CACHE_TTL_MS) {
+        return; // still fresh
+      }
       loadingRef.current = true;
       setLoading(true);
       setError(false);
@@ -451,7 +626,7 @@ export function useWeather() {
 
     const intervalId = globalThis.setInterval(() => {
       if (document.visibilityState !== "hidden") refreshIfStale();
-    }, CACHE_TTL_MS);
+    }, CACHE_CHECK_INTERVAL_MS);
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible") refreshIfStale();
@@ -490,12 +665,7 @@ export function useWeather() {
     }
 
     let unmounted = false;
-    let timedOut = false;
     const controller = new AbortController();
-    const timeoutId = globalThis.setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, FETCH_TIMEOUT_MS);
 
     const applyFallbackOrError = () => {
       const staleWeather = readCachedWeather(true);
@@ -511,10 +681,6 @@ export function useWeather() {
       try {
         const result = await loadWeatherData({ signal: controller.signal });
         if (unmounted) return;
-        if (timedOut) {
-          applyFallbackOrError();
-          return;
-        }
         if (result.weather) {
           setWeather(result.weather);
         }
@@ -523,7 +689,6 @@ export function useWeather() {
         if (unmounted) return;
         applyFallbackOrError();
       } finally {
-        globalThis.clearTimeout(timeoutId);
         if (!unmounted) {
           loadingRef.current = false;
           setLoading(false);
@@ -535,7 +700,6 @@ export function useWeather() {
 
     return () => {
       unmounted = true;
-      globalThis.clearTimeout(timeoutId);
       controller.abort();
     };
   }, [retryCount]);
