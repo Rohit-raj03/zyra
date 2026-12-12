@@ -120,8 +120,8 @@ export const DashboardPage = () => {
   return (
     <div className="max-w-400 mx-auto space-y-6">
       {/* Dynamic Greeting Header */}
-      <div className="bg-surface-card px-6 py-5 rounded-xl border border-border-default shadow-(--shadow-card) flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+      <div className="bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) flex flex-col sm:flex-row justify-between">
+        <div className="px-6 pt-5 pb-3 sm:py-5 flex flex-col justify-center">
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
             {greeting}, {firstName}
           </h1>
