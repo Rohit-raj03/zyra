@@ -16,13 +16,19 @@ import { BRAND } from "../constants/branding.js";
 
 const RESET_SUCCESS_MESSAGE =
   "If that email exists in our system, we've sent a password reset link.";
-const SAFE_USER_FIELDS =
-  "-password -refreshToken -resetPasswordToken -resetPasswordExpires";
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 6;
 const MAX_PASSWORD_LENGTH = 128;
 
-const clearAuthCookies = (res) => {
-  const clearOpts = getRefreshTokenClearCookieOptions();
+const deriveStatus = (u) => {
+  if (!u?.isActive) return "inactive";
+  if (u.approvalStatus === "pending") return "pending";
+  if (u.approvalStatus === "revoked") return "revoked";
+  return "active";
+};
+
+const clearAuthCookies = (req, res) => {
+  const clearOpts = getRefreshTokenClearCookieOptions(req);
   res.clearCookie("accessToken", clearOpts);
   res.clearCookie("refreshToken", clearOpts);
 };
@@ -54,10 +60,11 @@ export const registerUser = asyncHandler(async (req, res) => {
     });
   }
 
-  res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions());
+  res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions(req));
+  console.debug("[auth] registerUser: userId=%s, refreshTokenCookieSet=%s", user._id, Boolean(refreshToken));
   return res
     .status(201)
-    .json(formatAuthResponse(user, accessToken, refreshToken));
+    .json(formatAuthResponse(user, accessToken));
 });
 
 /**
@@ -70,10 +77,11 @@ export const loginUser = asyncHandler(async (req, res) => {
     req.body || {}
   );
 
-  res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions());
+  res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions(req));
+  console.debug("[auth] loginUser: userId=%s, refreshTokenCookieSet=%s", user._id, Boolean(refreshToken));
   return res
     .status(200)
-    .json(formatAuthResponse(user, accessToken, refreshToken));
+    .json(formatAuthResponse(user, accessToken));
 });
 
 /**
@@ -90,10 +98,11 @@ export const googleAuthUser = asyncHandler(async (req, res) => {
   const { user, accessToken, refreshToken, isNewUser } =
     await authService.loginWithGoogle(credential);
 
-  res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions());
+  res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions(req));
 
-  const responseData = formatAuthResponse(user, accessToken, refreshToken);
+  const responseData = formatAuthResponse(user, accessToken);
   responseData.isNewUser = isNewUser;
+  console.debug("[auth] googleAuthUser: userId=%s, refreshTokenCookieSet=%s", user._id, Boolean(refreshToken));
 
   return res.status(isNewUser ? 201 : 200).json(responseData);
 });
@@ -104,23 +113,24 @@ export const googleAuthUser = asyncHandler(async (req, res) => {
  * @access  Public
  */
 export const refreshAccessToken = asyncHandler(async (req, res) => {
-  const incomingRefreshToken =
-    req.cookies?.refreshToken ||
-    req.body?.refreshToken ||
-    req.headers["x-refresh-token"];
+  // Cookie-only refresh token exchange. Body/header fallbacks are intentionally
+  // removed so the HttpOnly cookie remains the single source of truth.
+  const incomingRefreshToken = req.cookies?.refreshToken;
+
+  console.debug("[auth] refreshAccessToken: cookiePresent=%s", Boolean(incomingRefreshToken));
 
   try {
     const { user, accessToken, refreshToken } = await authService.refreshSession(
       incomingRefreshToken
     );
 
-    res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions());
+    res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions(req));
     return res
       .status(200)
-      .json(formatAuthResponse(user, accessToken, refreshToken));
+      .json(formatAuthResponse(user, accessToken));
   } catch (error) {
     if (error?.statusCode === 401 || error?.statusCode === 403) {
-      clearAuthCookies(res);
+      clearAuthCookies(req, res);
     }
     throw error;
   }
@@ -132,6 +142,8 @@ export const refreshAccessToken = asyncHandler(async (req, res) => {
  * @access  Public / Private
  */
 export const logoutUser = asyncHandler(async (req, res) => {
+  console.debug("[auth] logoutUser: called, userId=%s, cookiePresent=%s", req.user?._id, Boolean(req.cookies?.refreshToken));
+
   let userId = req.user?._id;
 
   // 1. If req.user is absent, attempt resolving userId from Authorization header
@@ -145,8 +157,8 @@ export const logoutUser = asyncHandler(async (req, res) => {
     }
   }
 
-  // 2. Fall back to resolving userId from refresh token cookie or request body
-  const refreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
+  // 2. Fall back to resolving userId from the HttpOnly refresh cookie only
+  const refreshToken = req.cookies?.refreshToken;
   if (!userId && refreshToken) {
     try {
       const decoded = verifyRefreshToken(refreshToken);
@@ -167,7 +179,7 @@ export const logoutUser = asyncHandler(async (req, res) => {
   }
 
   // 4. Clear client-side cookies with matching attributes
-  clearAuthCookies(res);
+  clearAuthCookies(req, res);
   return res.status(200).json({
     success: true,
     message: "Logged out successfully",
@@ -180,11 +192,28 @@ export const logoutUser = asyncHandler(async (req, res) => {
  * @access  Private
  */
 export const getMe = asyncHandler(async (req, res) => {
-  const user = await UserModel.findById(req.user._id).select(SAFE_USER_FIELDS);
-
-  if (!user) {
+  if (!req.user) {
     throw new AppError("User not found", 404);
   }
+
+  const rawUser =
+    typeof req.user.toJSON === "function" ? req.user.toJSON() : { ...req.user };
+
+  const {
+    password: _password,
+    refreshToken: _refreshToken,
+    resetPasswordToken: _resetPasswordToken,
+    resetPasswordExpires: _resetPasswordExpires,
+    tokenVersion: _tokenVersion,
+    __v: _v,
+    ...safeUser
+  } = rawUser;
+
+  const user = {
+    ...safeUser,
+    id: safeUser.id || safeUser._id,
+    status: safeUser.status || deriveStatus(safeUser),
+  };
 
   return res.status(200).json({
     success: true,
@@ -205,6 +234,13 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   }
 
   const cleanEmail = email.trim().toLowerCase();
+  if (!EMAIL_REGEX.test(cleanEmail)) {
+    return res.status(200).json({
+      success: true,
+      message: RESET_SUCCESS_MESSAGE,
+    });
+  }
+
   const user = await UserModel.findOne({ email: cleanEmail });
 
   if (!user || !user.isActive || user.approvalStatus === "revoked") {
@@ -289,7 +325,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
   user.resetPasswordExpires = undefined;
   await user.save();
 
-  clearAuthCookies(res);
+  clearAuthCookies(req, res);
 
   return res.status(200).json({
     success: true,

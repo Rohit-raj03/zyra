@@ -11,6 +11,19 @@ import {
   getPersonalDashboardSummary,
   searchScopedWorkspace,
 } from "../services/personalWorkspace.service.js";
+import {
+  generateAccessAndRefreshTokens,
+  getRefreshTokenCookieOptions,
+} from "../utils/generateToken.js";
+import { hashRefreshToken } from "../services/auth.service.js";
+import { formatAuthResponse } from "../utils/authResponse.util.js";
+
+const deriveStatus = (u) => {
+  if (!u?.isActive) return "inactive";
+  if (u.approvalStatus === "pending") return "pending";
+  if (u.approvalStatus === "revoked") return "revoked";
+  return "active";
+};
 
 /**
  * @desc    Get current user profile
@@ -19,16 +32,24 @@ import {
  */
 export const getUserProfile = async (req, res) => {
   try {
-    const user = await UserModel.findById(req.user._id).select(
-      "-password -refreshToken -resetPasswordToken -resetPasswordExpires"
-    );
+    const rawUser = await UserModel.findById(req.user._id)
+      .select(
+        "-password -refreshToken -resetPasswordToken -resetPasswordExpires -tokenVersion -__v"
+      )
+      .lean();
 
-    if (!user) {
+    if (!rawUser) {
       return res.status(404).json({
         success: false,
         message: "User not found",
       });
     }
+
+    const user = {
+      ...rawUser,
+      id: rawUser.id || rawUser._id,
+      status: rawUser.status || deriveStatus(rawUser),
+    };
 
     res.status(200).json({
       success: true,
@@ -75,10 +96,10 @@ export const updateUserProfile = async (req, res) => {
       avatar,
       twoFactorEnabled,
       notificationPreferences,
-    } = req.body;
+    } = req.body || {};
 
-    if (name) user.name = name.trim();
-    if (username !== undefined) {
+    if (typeof name === "string" && name.trim()) user.name = name.trim();
+    if (typeof username === "string") {
       const cleanUsername = username.trim().toLowerCase();
       if (cleanUsername && cleanUsername !== user.username) {
         const existingUsername = await UserModel.findOne({
@@ -94,25 +115,51 @@ export const updateUserProfile = async (req, res) => {
         user.username = cleanUsername;
       }
     }
-    if (phone !== undefined) user.phone = phone.trim();
-    if (bio !== undefined) user.bio = bio.trim();
-    if (jobTitle !== undefined) user.jobTitle = jobTitle.trim();
-    if (jobDescription !== undefined) user.jobDescription = jobDescription.trim();
-    if (department !== undefined) user.department = department.trim();
-    if (responsibility !== undefined) user.responsibility = responsibility.trim();
-    if (location !== undefined) user.location = location.trim();
-    if (timezone !== undefined) user.timezone = timezone.trim();
+    if (typeof phone === "string") user.phone = phone.trim();
+    if (typeof bio === "string") user.bio = bio.trim();
+    if (typeof jobTitle === "string") user.jobTitle = jobTitle.trim();
+    if (typeof jobDescription === "string") user.jobDescription = jobDescription.trim();
+    if (typeof department === "string") user.department = department.trim();
+    if (typeof responsibility === "string") user.responsibility = responsibility.trim();
+    if (typeof location === "string") user.location = location.trim();
+    if (typeof timezone === "string") user.timezone = timezone.trim();
     if (twoFactorEnabled !== undefined) {
       user.twoFactorEnabled =
         typeof twoFactorEnabled === "string"
           ? twoFactorEnabled === "true"
           : Boolean(twoFactorEnabled);
     }
-    if (notificationPreferences !== undefined && typeof notificationPreferences === "object") {
-      const prefs =
-        typeof notificationPreferences === "string"
-          ? JSON.parse(notificationPreferences)
-          : notificationPreferences;
+    if (notificationPreferences !== undefined) {
+      let prefs = null;
+      if (typeof notificationPreferences === "string") {
+        try {
+          prefs = JSON.parse(notificationPreferences);
+        } catch {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid notificationPreferences JSON format",
+          });
+        }
+      } else if (
+        notificationPreferences !== null &&
+        typeof notificationPreferences === "object" &&
+        !Array.isArray(notificationPreferences)
+      ) {
+        prefs = notificationPreferences;
+      } else {
+        return res.status(400).json({
+          success: false,
+          message: "notificationPreferences must be a valid object",
+        });
+      }
+
+      if (!prefs || typeof prefs !== "object" || Array.isArray(prefs)) {
+        return res.status(400).json({
+          success: false,
+          message: "notificationPreferences must be a valid object",
+        });
+      }
+
       user.notificationPreferences = {
         assignedTasks:
           prefs.assignedTasks !== undefined
@@ -147,7 +194,7 @@ export const updateUserProfile = async (req, res) => {
 
       user.avatar = uploadedMedia.url;
       user.avatarFileId = uploadedMedia.fileId;
-    } else if (avatar !== undefined) {
+    } else if (typeof avatar === "string") {
       user.avatar = avatar;
     }
 
@@ -191,9 +238,23 @@ export const updateUserProfile = async (req, res) => {
     }
 
     console.error("updateUserProfile error:", error.message);
-    res.status(500).json({
+    if (error?.name === "ValidationError") {
+      const firstMsg =
+        Object.values(error.errors || {})[0]?.message || "Invalid profile data";
+      return res.status(400).json({
+        success: false,
+        message: firstMsg,
+      });
+    }
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Username or email is already in use",
+      });
+    }
+    return res.status(500).json({
       success: false,
-      message: error.message || "Server error updating user profile",
+      message: "Server error updating user profile",
     });
   }
 };
@@ -206,10 +267,10 @@ export const updateUserProfile = async (req, res) => {
  */
 export const getAllUsers = async (req, res) => {
   try {
-    const { search, page, limit } = req.query || {};
+    const { search } = req.query || {};
     const query = { isActive: true };
 
-    if (search && search.trim()) {
+    if (typeof search === "string" && search.trim()) {
       const s = escapeRegex(search.trim());
       query.$or = [
         { name: { $regex: s, $options: "i" } },
@@ -221,14 +282,20 @@ export const getAllUsers = async (req, res) => {
     // PERF-03: Paginate list query with sensible boundaries
     const { pageNum, limitNum, skip } = parsePagination(req.query);
 
-    const [total, users] = await Promise.all([
+    const [total, rawUsers] = await Promise.all([
       UserModel.countDocuments(query),
       UserModel.find(query)
         .select("name username email avatar jobTitle department responsibility")
         .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(limitNum),
+        .limit(limitNum)
+        .lean(),
     ]);
+
+    const users = (rawUsers || []).map((u) => ({
+      ...u,
+      id: u.id || u._id,
+    }));
 
     res.status(200).json({
       success: true,
@@ -267,16 +334,21 @@ export const getUserById = async (req, res) => {
       });
     }
 
-    const user = await UserModel.findById(id).select(
-      "name username email avatar jobTitle department responsibility"
-    );
+    const rawUser = await UserModel.findById(id)
+      .select("name username email avatar jobTitle department responsibility")
+      .lean();
 
-    if (!user) {
+    if (!rawUser) {
       return res.status(404).json({
         success: false,
         message: "User not found",
       });
     }
+
+    const user = {
+      ...rawUser,
+      id: rawUser.id || rawUser._id,
+    };
 
     res.status(200).json({
       success: true,
@@ -345,13 +417,27 @@ export const changePassword = async (req, res) => {
     user.password = newPassword;
     user.passwordChangedAt = new Date();
     user.tokenVersion = (user.tokenVersion || 0) + 1;
-    user.refreshToken = "";
+
+    // Issue fresh credentials for the new token version so the active session
+    // survives the password change instead of being revoked on the next request.
+    const { accessToken, refreshToken } = generateAccessAndRefreshTokens(
+      user,
+      user.role
+    );
+    user.refreshToken = hashRefreshToken(refreshToken);
     await user.save();
 
-    res.status(200).json({
-      success: true,
-      message: "Password changed successfully",
-    });
+    res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions(req));
+
+    return res
+      .status(200)
+      .json(
+        formatAuthResponse(
+          user,
+          accessToken,
+          "Password changed successfully"
+        )
+      );
   } catch (error) {
     console.error("changePassword error:", error.message);
     res.status(500).json({
@@ -390,14 +476,16 @@ export const getPersonalDashboardSummaryController = async (req, res) => {
 export const searchPersonalWorkspaceController = async (req, res) => {
   try {
     const { q = "", scope = "personal" } = req.query || {};
+    const safeQuery = typeof q === "string" ? q : "";
+    const normalizedScope = typeof scope === "string" ? scope : "personal";
     const safeScope =
-      req.user.role === "admin" && scope === "admin"
+      req.user.role === "admin" && normalizedScope === "admin"
         ? "admin"
-        : scope === "accessible"
+        : normalizedScope === "accessible"
         ? "accessible"
         : "personal";
 
-    const results = await searchScopedWorkspace(req.user, q, safeScope);
+    const results = await searchScopedWorkspace(req.user, safeQuery, safeScope);
     return res.status(200).json({
       success: true,
       ...results,

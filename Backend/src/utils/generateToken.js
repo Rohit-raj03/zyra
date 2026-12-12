@@ -96,17 +96,43 @@ export const generateTokens = generateAccessAndRefreshTokens;
  */
 export const generateToken = generateAccessToken;
 
-const getBaseRefreshCookieOptions = () => {
-  const isProduction =
-    config?.NODE_ENV === "production" || process.env.NODE_ENV === "production";
+/**
+ * Resolve cookie attributes from the incoming request so the refresh cookie
+ * follows the actual transport (HTTPS behind Vercel/Render proxies) instead of
+ * being hardcoded to a deployment environment.
+ */
+const getBaseRefreshCookieOptions = (req) => {
+  const isTest = process.env.NODE_ENV === "test";
   const cookieDomain =
     (config?.COOKIE_DOMAIN || process.env.COOKIE_DOMAIN || "").trim() ||
     undefined;
 
+  const forwardedProto = String(req?.headers?.["x-forwarded-proto"] || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+
+  const isHttps =
+    !isTest &&
+    (Boolean(req?.secure) ||
+      forwardedProto === "https" ||
+      process.env.NODE_ENV === "production");
+
+  if (isHttps) {
+    return {
+      httpOnly: true,
+      secure: true,
+      sameSite: "none",
+      partitioned: true,
+      path: "/",
+      ...(cookieDomain ? { domain: cookieDomain } : {}),
+    };
+  }
+
   return {
     httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? "none" : "lax",
+    secure: false,
+    sameSite: "lax",
     path: "/",
     ...(cookieDomain ? { domain: cookieDomain } : {}),
   };
@@ -115,16 +141,16 @@ const getBaseRefreshCookieOptions = () => {
 /**
  * Standard HTTP-only cookie configuration for Refresh Tokens
  */
-export const getRefreshTokenCookieOptions = () => ({
-  ...getBaseRefreshCookieOptions(),
+export const getRefreshTokenCookieOptions = (req) => ({
+  ...getBaseRefreshCookieOptions(req),
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in milliseconds
 });
 
 /**
  * Cookie options for clearing refresh tokens (exact attribute match with setCookie, omitting maxAge)
  */
-export const getRefreshTokenClearCookieOptions = () => ({
-  ...getBaseRefreshCookieOptions(),
+export const getRefreshTokenClearCookieOptions = (req) => ({
+  ...getBaseRefreshCookieOptions(req),
 });
 
 /**

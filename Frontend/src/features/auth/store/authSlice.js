@@ -1,13 +1,37 @@
 import { createSlice } from '@reduxjs/toolkit';
-import { storage } from '../../../shared/utils/localStorage.js';
 import { clearClientAuthStorage } from '../../../shared/api/sessionEvents.js';
 
-const initialUser = storage.get('auth_user', null);
+const LEGACY_AUTH_STORAGE_KEYS = [
+  'auth_token',
+  'auth_refresh_token',
+  'auth_user',
+];
+
+// Credentials now live exclusively in Redux memory + the backend HttpOnly
+// refresh cookie. Purge any legacy keys persisted by older builds.
+const purgeLegacyAuthStorage = () => {
+  if (typeof window === 'undefined') return;
+
+  for (const key of LEGACY_AUTH_STORAGE_KEYS) {
+    try {
+      window.localStorage?.removeItem(key);
+    } catch {
+      // Ignore storage access restrictions
+    }
+    try {
+      window.sessionStorage?.removeItem(key);
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }
+};
+
+purgeLegacyAuthStorage();
 
 const initialState = {
   token: null,
-  user: initialUser,
-  isAuthenticated: Boolean(initialUser),
+  user: null,
+  isAuthenticated: false,
   authChecked: false,
   loading: false,
   error: null,
@@ -28,10 +52,9 @@ const authSlice = createSlice({
       state.user = rawUser
         ? { ...rawUser, id: rawUser.id || rawUser._id }
         : null;
-      state.isAuthenticated = true;
+      state.isAuthenticated = Boolean(state.token && state.user);
       state.authChecked = true;
       state.error = null;
-      storage.set('auth_user', state.user);
     },
     loginFailure(state, action) {
       state.loading = false;
@@ -41,12 +64,12 @@ const authSlice = createSlice({
       state.loading = false;
       const resolvedToken = action.payload?.token || action.payload?.accessToken || null;
       const rawUser = action.payload?.user;
+
       if (resolvedToken && rawUser) {
         state.token = resolvedToken;
         state.user = { ...rawUser, id: rawUser.id || rawUser._id };
         state.isAuthenticated = true;
         state.authChecked = true;
-        storage.set('auth_user', state.user);
       } else {
         state.token = null;
         state.user = null;
@@ -59,7 +82,6 @@ const authSlice = createSlice({
       const updated = { ...state.user, ...action.payload };
       if (updated._id && !updated.id) updated.id = updated._id;
       state.user = updated;
-      storage.set('auth_user', state.user);
     },
     clearError(state) {
       state.error = null;
@@ -72,9 +94,8 @@ const authSlice = createSlice({
       if (action.payload?.user) {
         const rawUser = action.payload.user;
         state.user = { ...rawUser, id: rawUser.id || rawUser._id };
-        storage.set('auth_user', state.user);
       }
-      state.isAuthenticated = Boolean(state.user);
+      state.isAuthenticated = Boolean(state.token && state.user);
       state.authChecked = true;
     },
     setAuthChecked(state) {

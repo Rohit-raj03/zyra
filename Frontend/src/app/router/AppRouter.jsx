@@ -252,7 +252,7 @@ const router = createBrowserRouter([
   },
   {
     path: "*",
-    element: <Navigate to={ROUTES.DASHBOARD} replace />,
+    element: <Navigate to={ROUTES.LOGIN} replace />,
   },
 ]);
 

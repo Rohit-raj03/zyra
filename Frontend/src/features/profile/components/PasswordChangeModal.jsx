@@ -1,10 +1,12 @@
 import React, { useState, useCallback, useEffect } from "react";
+import { useDispatch } from "react-redux";
 import { Modal } from "../../../shared/components/ui/Modal.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
 import { Input } from "../../../shared/components/ui/Input.jsx";
 import { CheckCircle2, AlertCircle, Lock } from "lucide-react";
 import { profileService } from "../services/profile.service.js";
 import { evaluatePasswordRequirements } from "../utils/passwordValidation.js";
+import { setCredentials } from "../../auth/store/authSlice.js";
 
 /**
  * Feature Component: PasswordChangeModal
@@ -12,6 +14,7 @@ import { evaluatePasswordRequirements } from "../utils/passwordValidation.js";
  * Responsibility: Modal dialog allowing users to securely update their account password with validation and strength checks.
  */
 export const PasswordChangeModal = ({ isOpen, onClose, onPasswordUpdated }) => {
+  const dispatch = useDispatch();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -69,7 +72,18 @@ export const PasswordChangeModal = ({ isOpen, onClose, onPasswordUpdated }) => {
     setError("");
     setIsSubmitting(true);
     try {
-      await profileService.changePassword({ currentPassword, newPassword });
+      const response = await profileService.changePassword({ currentPassword, newPassword });
+      const accessToken = response?.accessToken || response?.token;
+      if (accessToken) {
+        // Password change bumps tokenVersion server-side; adopt the freshly
+        // issued credentials so the next request is not rejected as revoked.
+        dispatch(
+          setCredentials({
+            accessToken,
+            user: response?.user,
+          })
+        );
+      }
       setIsSubmitting(false);
       onPasswordUpdated?.();
       handleClose();

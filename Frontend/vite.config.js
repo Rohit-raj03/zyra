@@ -12,6 +12,17 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
+  server: {
+    proxy: {
+      // Proxy API requests to backend so frontend and backend are same-origin.
+      // This allows sameSite="lax" refreshToken cookies to be sent on POST requests.
+      "/api": {
+        target: "http://localhost:5050",
+        changeOrigin: true,
+        secure: false,
+      },
+    },
+  },
   build: {
     rollupOptions: {
       output: {

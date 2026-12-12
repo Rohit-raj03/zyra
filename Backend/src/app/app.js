@@ -1,7 +1,6 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import config from "../config/config.js";
 import authRoutes from "../routes/auth.routes.js";
 import userRoutes from "../routes/user.routes.js";
 import adminRoutes from "../routes/admin.routes.js";
@@ -19,6 +18,7 @@ import {
   notFoundHandler,
   errorHandler,
 } from "../middlewares/error.middleware.js";
+import { isOriginAllowed } from "../utils/origin.util.js";
 
 // 1. Initialize Express App
 const app = express();
@@ -29,42 +29,30 @@ app.disable("x-powered-by");
 
 // 2. Middlewares
 app.use(helmet());
-const isProduction =
-  process.env.NODE_ENV === "production" || config.NODE_ENV === "production";
-
-const parseOrigins = (raw) =>
-  String(raw || "")
-    .split(",")
-    .map((o) => o.trim().replace(/\/+$/, ""))
-    .filter(Boolean);
-
-// Configure allowed origins based on CLIENT_URL / CORS_ORIGINS from config and localhost in dev
-const allowedOrigins = [
-  ...parseOrigins(config.CLIENT_URL),
-  ...parseOrigins(config.CORS_ORIGINS),
-  ...(!isProduction
-    ? parseOrigins(config.LOCAL_CLIENT_URL || "http://localhost:5173")
-    : []),
-];
-
-const uniqueAllowedOrigins = [...new Set(allowedOrigins)];
 
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      const normalizedOrigin = origin ? origin.replace(/\/+$/, "") : "";
-      if (!origin || uniqueAllowedOrigins.includes(normalizedOrigin)) {
-        callback(null, true);
-      } else {
-        const corsError = new Error(`CORS blocked for origin: ${origin}`);
-        corsError.statusCode = 403;
-        callback(corsError);
-      }
-    },
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept"],
-  }),
+  cors((req, callback) => {
+    const origin = req.headers.origin;
+
+    // Allow no-Origin clients and same-origin/configured frontends only.
+    if (isOriginAllowed(origin, req)) {
+      return callback(null, {
+        origin: true,
+        credentials: true,
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allowedHeaders: [
+          "Content-Type",
+          "Authorization",
+          "X-Requested-With",
+          "Accept",
+        ],
+      });
+    }
+
+    const corsError = new Error(`CORS blocked for origin: ${origin}`);
+    corsError.statusCode = 403;
+    return callback(corsError);
+  })
 );
 app.use(express.json({ limit: process.env.BODY_LIMIT || "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: process.env.BODY_LIMIT || "10mb" }));

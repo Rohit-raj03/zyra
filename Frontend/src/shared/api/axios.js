@@ -10,14 +10,6 @@ import {
 
 const REQUEST_TIMEOUT_MS = 15000;
 
-const PUBLIC_AUTH_ROUTES = [
-  "/login",
-  "/register",
-  "/forgot-password",
-  "/reset-password",
-  "/accept-invitation",
-];
-
 const AUTH_NO_REFRESH_ENDPOINTS = [
   "/auth/login",
   "/auth/google",
@@ -33,16 +25,13 @@ const axiosInstance = axios.create({
   baseURL: env.API_BASE_URL,
   withCredentials: true,
   timeout: REQUEST_TIMEOUT_MS,
+  headers: {
+    "X-Requested-With": "XMLHttpRequest",
+  },
 });
 
 let refreshTokenPromise = null;
 let isTerminatingSession = false;
-
-const isOnPublicAuthRoute = () => {
-  if (typeof window === "undefined") return false;
-  const pathname = window.location?.pathname || "";
-  return PUBLIC_AUTH_ROUTES.some((route) => pathname.startsWith(route));
-};
 
 const matchesAnyEndpoint = (url = "", endpoints = []) =>
   endpoints.some((endpoint) => url.includes(endpoint));
@@ -71,10 +60,6 @@ export const handleSessionTermination = ({ broadcast = false } = {}) => {
     if (broadcast && wasAuthenticated) {
       broadcastAuthEvent("LOGOUT");
     }
-
-    if (typeof window !== "undefined" && !isOnPublicAuthRoute()) {
-      window.location.replace("/login");
-    }
   } catch (e) {
     console.error("Failed to clean up session on 401:", e);
   } finally {
@@ -98,7 +83,11 @@ export const refreshAccessTokenSingleFlight = () => {
     const res = await axios.post(
       `${env.API_BASE_URL}/auth/refresh-token`,
       {},
-      { withCredentials: true, timeout: REQUEST_TIMEOUT_MS }
+      {
+        withCredentials: true,
+        timeout: REQUEST_TIMEOUT_MS,
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      }
     );
     const data = res.data?.data || res.data;
     const newAccessToken = data?.accessToken || data?.token;

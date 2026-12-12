@@ -27,6 +27,8 @@ export const App = () => {
         dispatch(logoutAction());
         emitSessionReset();
       } else if (event?.type === "LOGIN") {
+        // Another tab logged in. This tab shares the HttpOnly refresh cookie,
+        // so re-hydrate the in-memory session straight from the server.
         checkAuth();
       }
     });

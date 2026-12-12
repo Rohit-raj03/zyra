@@ -59,14 +59,21 @@ export const authService = {
     return response;
   },
 
-  getCurrentUser: async () => {
-    const response = await apiClient.get("/auth/me");
+  getCurrentUser: async (config = {}) => {
+    const response = await apiClient.get("/auth/me", undefined, config);
     return response;
   },
 
   logout: async () => {
     try {
-      const response = await apiClient.post("/auth/logout", {}, { withCredentials: true });
+      const response = await apiClient.post(
+        "/auth/logout",
+        {},
+        {
+          withCredentials: true,
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        }
+      );
       return response;
     } catch {
       // Best effort: allow logout even if network/server is unavailable

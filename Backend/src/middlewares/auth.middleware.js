@@ -1,6 +1,14 @@
 import jwt from "jsonwebtoken";
 import UserModel from "../models/user.model.js";
 import config from "../config/config.js";
+import { isOriginAllowed } from "../utils/origin.util.js";
+
+export const deriveUserStatus = (user) => {
+  if (!user?.isActive) return "inactive";
+  if (user.approvalStatus === "pending") return "pending";
+  if (user.approvalStatus === "revoked") return "revoked";
+  return "active";
+};
 
 /**
  * Middleware: Verify JWT Access Token (Authentication)
@@ -46,9 +54,9 @@ export const protect = async (req, res, next) => {
     }
 
     // Attach user to request (excluding password, refreshToken, and reset tokens)
-    const user = await UserModel.findById(userId).select(
-      "-password -refreshToken -resetPasswordToken -resetPasswordExpires"
-    );
+    const user = await UserModel.findById(userId)
+      .select("-password -refreshToken -resetPasswordToken -resetPasswordExpires")
+      .lean();
 
     if (!user) {
       return res.status(401).json({
@@ -93,7 +101,11 @@ export const protect = async (req, res, next) => {
       });
     }
 
-    req.user = user;
+    req.user = {
+      ...user,
+      id: user.id || user._id,
+      status: user.status || deriveUserStatus(user),
+    };
     return next();
   } catch (error) {
     if (error.name === "TokenExpiredError") {
@@ -109,6 +121,35 @@ export const protect = async (req, res, next) => {
       message: "Not authorized: Invalid access token.",
     });
   }
+};
+
+/**
+ * Middleware: CSRF guard for cookie-authenticated auth endpoints.
+ * Allows the request only when it is either a non-simple XHR (X-Requested-With)
+ * or the Origin matches the request host / configured frontend origins.
+ */
+export const verifyCookieCsrf = (req, res, next) => {
+  if (process.env.NODE_ENV === "test") {
+    return next();
+  }
+
+  const requestedWith = String(req.headers["x-requested-with"] || "")
+    .trim()
+    .toLowerCase();
+  if (requestedWith === "xmlhttprequest") {
+    return next();
+  }
+
+  // Same-origin requests (no Origin header) are allowed; cross-origin requests
+  // are validated against configured origins and the request host.
+  if (isOriginAllowed(req.headers.origin, req)) {
+    return next();
+  }
+
+  return res.status(403).json({
+    success: false,
+    message: "Forbidden: cross-site request blocked.",
+  });
 };
 
 // Alias for protect
@@ -158,6 +199,7 @@ export const requireManagerOrAdmin = authorizeRoles("admin", "manager");
 export default {
   protect,
   verifyToken,
+  verifyCookieCsrf,
   authorizeRoles,
   requireRole,
   requireAdmin,

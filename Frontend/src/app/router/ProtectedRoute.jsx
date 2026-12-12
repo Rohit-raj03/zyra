@@ -8,12 +8,10 @@ import { isAbortError } from "../../features/dashboard/utils/requestCache.js";
 import { BrandLoader } from "../../shared/components/ui/BrandLoader.jsx";
 
 export const ProtectedRoute = ({ allowedRoles }) => {
-  const { isAuthenticated, token, authChecked, user, loading, updateProfile } =
-    useAuth();
-  const isCheckingAuth =
-    authChecked === false ||
-    (isAuthenticated && !token && authChecked !== true) ||
-    (loading && !user);
+  const { isAuthenticated, token, authChecked, user, updateProfile } = useAuth();
+  // Keep showing the loader until the initial cookie-based session probe
+  // finishes; never redirect while a silent refresh may still authenticate.
+  const isCheckingAuth = authChecked === false;
 
   const [verifying, setVerifying] = useState(false);
   const [verifiedRole, setVerifiedRole] = useState(null);
@@ -39,7 +37,7 @@ export const ProtectedRoute = ({ allowedRoles }) => {
     let isMounted = true;
     const controller = new AbortController();
 
-    if (!isRoleRestricted || !isAuthenticated || isCheckingAuth) {
+    if (!isRoleRestricted || !isAuthenticated || !token || isCheckingAuth) {
       setVerifying(false);
       return () => {
         isMounted = false;
@@ -65,17 +63,10 @@ export const ProtectedRoute = ({ allowedRoles }) => {
       })
       .catch((err) => {
         if (!isMounted || isAbortError(err, controller.signal)) return;
-        const status = err?.status ?? err?.response?.status;
-        if (status === 401 || status === 403) {
-          setVerificationFailed(true);
-          setVerifiedRole(null);
-        } else if (user?.role) {
-          // Preserve verified local role on transient network hiccups
-          setVerifiedRole(String(user.role).toLowerCase().trim());
-        } else {
-          setVerificationFailed(true);
-          setVerifiedRole(null);
-        }
+        // Fail closed: never fall back to the client-cached role when live
+        // verification against /auth/me fails (401, 403, or network error).
+        setVerificationFailed(true);
+        setVerifiedRole(null);
       })
       .finally(() => {
         if (isMounted && !controller.signal.aborted) {
@@ -87,7 +78,7 @@ export const ProtectedRoute = ({ allowedRoles }) => {
       isMounted = false;
       controller.abort();
     };
-  }, [isRoleRestricted, isAuthenticated, isCheckingAuth, updateProfile, user?.role]);
+  }, [isRoleRestricted, isAuthenticated, token, isCheckingAuth, updateProfile]);
 
   // Wait for initial session hydration before deciding to redirect
   if (isCheckingAuth) {
@@ -98,8 +89,8 @@ export const ProtectedRoute = ({ allowedRoles }) => {
     );
   }
 
-  // Not authenticated -> redirect to login
-  if (!isAuthenticated) {
+  // Not authenticated (or missing token) -> redirect to login
+  if (!isAuthenticated || !token) {
     return <Navigate to={ROUTES.LOGIN} replace />;
   }
 
@@ -112,8 +103,7 @@ export const ProtectedRoute = ({ allowedRoles }) => {
     );
   }
 
-  const effectiveRole =
-    verifiedRole || (user?.role || "").toLowerCase().trim();
+  const effectiveRole = verifiedRole || "";
 
   // Role restricted and user does not have permission or verification failed -> fail closed
   if (

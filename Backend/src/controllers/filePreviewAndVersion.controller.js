@@ -113,6 +113,15 @@ const resolveStreamingCaller = async (req, fileId) => {
       const uid = decoded.userId || decoded.id;
       const user = await UserModel.findById(uid).select("-password -refreshToken");
       if (user && user.isActive && user.approvalStatus === "approved") {
+        const tokenVersion = decoded.tokenVersion ?? 0;
+        const currentVersion = user.tokenVersion || 0;
+        if (tokenVersion !== currentVersion) {
+          return {
+            errorStatus: 401,
+            errorMessage:
+              "Session invalidated due to password change. Please log in again.",
+          };
+        }
         return { user };
       }
     } catch {

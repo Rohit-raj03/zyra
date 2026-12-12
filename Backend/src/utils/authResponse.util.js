@@ -4,14 +4,12 @@
 export const formatAuthResponse = (
   user,
   accessToken,
-  refreshToken,
   message = undefined
 ) => ({
   success: true,
   ...(message ? { message } : {}),
   token: accessToken,
   accessToken,
-  refreshToken,
   user: {
     id: user._id,
     _id: user._id,

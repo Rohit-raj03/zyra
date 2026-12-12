@@ -9,7 +9,7 @@ import {
   forgotPassword,
   resetPassword,
 } from "../controllers/auth.controller.js";
-import { protect } from "../middlewares/auth.middleware.js";
+import { protect, verifyCookieCsrf } from "../middlewares/auth.middleware.js";
 import {
   authRateLimiter,
   refreshRateLimiter,
@@ -21,9 +21,14 @@ const router = express.Router();
 router.post("/register", authRateLimiter, registerUser);
 router.post("/login", authRateLimiter, loginUser);
 router.post("/google", authRateLimiter, googleAuthUser);
-router.post("/refresh-token", refreshRateLimiter, refreshAccessToken);
-router.post("/refresh", refreshRateLimiter, refreshAccessToken); // Alias
-router.post("/logout", logoutUser);
+router.post(
+  "/refresh-token",
+  refreshRateLimiter,
+  verifyCookieCsrf,
+  refreshAccessToken
+);
+router.post("/refresh", refreshRateLimiter, verifyCookieCsrf, refreshAccessToken); // Alias
+router.post("/logout", verifyCookieCsrf, logoutUser);
 router.post("/forgot-password", authRateLimiter, forgotPassword);
 router.post("/reset-password", authRateLimiter, resetPassword);
 

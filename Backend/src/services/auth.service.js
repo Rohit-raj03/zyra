@@ -34,12 +34,6 @@ const syncInvitationOnLogin = async (userId, email) => {
     await Invitation.updateMany(filter, {
       $set: { status: "accepted", acceptedAt: new Date() },
     });
-    if (validUserId) {
-      await UserModel.findByIdAndUpdate(validUserId, {
-        isActive: true,
-        approvalStatus: "approved",
-      });
-    }
   } catch (err) {
     console.error("Error syncing invitation on login:", err.message);
   }
@@ -106,11 +100,15 @@ const finalizeUserSession = async (user, cleanEmail) => {
     user.role
   );
 
-  await syncInvitationOnLogin(user._id, cleanEmail);
-
   user.refreshToken = hashRefreshToken(refreshToken);
   user.lastActive = new Date();
-  await user.save({ validateBeforeSave: false });
+
+  await Promise.all([
+    syncInvitationOnLogin(user._id, cleanEmail),
+    user.save({ validateBeforeSave: false }),
+  ]);
+
+  console.debug("[auth] finalizeUserSession: userId=%s, refreshTokenSet=%s", user._id, Boolean(user.refreshToken));
 
   return { user, accessToken, refreshToken };
 };
@@ -332,7 +330,9 @@ export const loginWithGoogle = async (credential) => {
  * Refresh access token using rotated refresh token
  */
 export const refreshSession = async (incomingRefreshToken) => {
-  if (!incomingRefreshToken) {
+  console.debug("[auth] refreshSession: incomingTokenPresent=%s", Boolean(incomingRefreshToken));
+
+  if (typeof incomingRefreshToken !== "string" || !incomingRefreshToken.trim()) {
     const error = new Error("Refresh token is required");
     error.statusCode = 401;
     throw error;
@@ -349,6 +349,8 @@ export const refreshSession = async (incomingRefreshToken) => {
 
   const userId = decoded.userId || decoded.id;
   const user = await UserModel.findById(userId);
+
+  console.debug("[auth] refreshSession: userFound=%s, userRefreshTokenPresent=%s, userTokenVersion=%s, decodedTokenVersion=%s", Boolean(user), Boolean(user?.refreshToken), user?.tokenVersion, decoded.tokenVersion);
 
   if (
     !user ||
@@ -387,6 +389,8 @@ export const refreshSession = async (incomingRefreshToken) => {
   const isMatch =
     incomingBuffer.length === storedBuffer.length &&
     crypto.timingSafeEqual(incomingBuffer, storedBuffer);
+
+  console.debug("[auth] refreshSession: hashMatch=%s", isMatch);
 
   // Check token reuse / mismatch
   if (!isMatch) {

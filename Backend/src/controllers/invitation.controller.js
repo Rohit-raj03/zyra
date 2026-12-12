@@ -5,17 +5,16 @@ import { recordSystemAuditLog } from "../services/adminMonitoring.service.js";
 import { getRefreshTokenCookieOptions } from "../utils/generateToken.js";
 import { formatAuthResponse as buildAuthResponse } from "../utils/authResponse.util.js";
 
-const formatAuthResponse = (user, accessToken, refreshToken) =>
+const formatAuthResponse = (user, accessToken) =>
   buildAuthResponse(
     user,
     accessToken,
-    refreshToken,
     "Account accepted and activated successfully"
   );
 
 const isManagerUser = (req) => req?.user?.role === "manager";
 const isAdminOrManager = (req) =>
-  !req?.user?.role || req.user.role === "admin" || isManagerUser(req);
+  req?.user?.role === "admin" || isManagerUser(req);
 
 const assertManagerMemberInvitationAccess = async (req, res, id) => {
   if (!isAdminOrManager(req)) {
@@ -280,11 +279,11 @@ export const acceptInvitation = async (req, res) => {
       });
 
     // Establish refresh cookie matching existing auth architecture
-    res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions());
+    res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions(req));
 
     return res
       .status(201)
-      .json(formatAuthResponse(user, accessToken, refreshToken));
+      .json(formatAuthResponse(user, accessToken));
   } catch (error) {
     console.error("acceptInvitation error:", error.message);
     return res.status(error.statusCode || 500).json({

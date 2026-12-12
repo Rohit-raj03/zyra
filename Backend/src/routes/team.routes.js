@@ -17,8 +17,8 @@ const router = express.Router();
 router.use(protect);
 
 // Team Logo Endpoints
-router.patch("/:teamId/image", uploadSingleImage("image"), updateTeamLogo);
-router.delete("/:teamId/image", deleteTeamLogo);
+router.patch("/:teamId/image", requireManagerOrAdmin, uploadSingleImage("image"), updateTeamLogo);
+router.delete("/:teamId/image", requireManagerOrAdmin, deleteTeamLogo);
 
 // Standard Team Endpoints
 router.get("/", getTeams);

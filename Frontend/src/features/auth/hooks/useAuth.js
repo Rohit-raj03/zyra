@@ -99,15 +99,14 @@ export function useAuth() {
     [runAuthFlow]
   );
 
-  const checkAuth = useCallback(async () => {
+  const checkAuth = useCallback(async (overrideToken) => {
     if (activeCheckAuthPromise) {
       return activeCheckAuthPromise;
     }
 
     activeCheckAuthPromise = (async () => {
+      const activeToken = overrideToken || tokenRef.current;
       try {
-        const activeToken = tokenRef.current;
-
         if (!activeToken) {
           const refreshed = await refreshAccessTokenSingleFlight();
           return refreshed?.user || null;
@@ -122,7 +121,7 @@ export function useAuth() {
         return null;
       } catch (err) {
         const status = err?.status ?? err?.response?.status;
-        if (status === 401 || status === 403 || !tokenRef.current) {
+        if (status === 401 || status === 403 || !activeToken) {
           clearAxiosAuthHeader();
           dispatch(logoutAction());
           emitSessionReset();
