@@ -24,7 +24,7 @@ export const StatCard = ({
     ? activeTone === "rose"
       ? "border-accent-rose/60 ring-1 ring-accent-rose/20"
       : "border-primary/50 ring-1 ring-primary/15"
-    : "border-border-default hover:border-border-highlight";
+    : "border-border-default hover:border-border-highlight hover:shadow-(--shadow-card-hover)";
 
   const cardBody = (
     <>
@@ -33,7 +33,7 @@ export const StatCard = ({
         <span
           className={`${iconBadgeClass} h-10 w-10 rounded-xl flex items-center justify-center shrink-0 transition-all duration-150 ease-out group-hover:scale-105 group-hover:shadow-sm`}
         >
-          {Icon && <Icon size={18} strokeWidth={1.9} />}
+          {Icon && <Icon size={18} strokeWidth={1.9} aria-hidden="true" />}
         </span>
       </div>
       {children}
@@ -45,7 +45,8 @@ export const StatCard = ({
       <button
         type="button"
         onClick={onClick}
-        className={`group text-left bg-surface-card border rounded-xl p-5 shadow-(--shadow-card) flex flex-col justify-between gap-4 transition-all duration-150 ease-out cursor-pointer active:scale-[0.99] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${interactiveBorderClass}`}
+        aria-pressed={isActive}
+        className={`group text-left bg-surface-card border rounded-lg p-4 sm:p-5 shadow-(--shadow-card) flex flex-col justify-between gap-4 transition-all duration-150 ease-out cursor-pointer active:scale-[0.99] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${interactiveBorderClass}`}
       >
         {cardBody}
       </button>
@@ -53,7 +54,7 @@ export const StatCard = ({
   }
 
   return (
-    <div className="group bg-surface-card border border-border-default rounded-xl p-5 shadow-(--shadow-card) flex flex-col justify-between gap-4 transition-all duration-150 ease-out hover:border-border-highlight">
+    <div className="group bg-surface-card border border-border-default rounded-xl p-4 sm:p-5 shadow-(--shadow-card) flex flex-col justify-between gap-4 transition-all duration-150 ease-out hover:border-border-highlight hover:shadow-(--shadow-card-hover)">
       {cardBody}
     </div>
   );

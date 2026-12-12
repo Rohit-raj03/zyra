@@ -1,4 +1,10 @@
-import React, { useState, useMemo, useRef, useCallback } from "react";
+import React, {
+  useState,
+  useMemo,
+  useRef,
+  useCallback,
+  useEffect,
+} from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
@@ -10,9 +16,18 @@ import { DashboardWeatherClock } from "../../features/dashboard/components/Dashb
 import { Button } from "../../shared/components/ui/Button.jsx";
 import { InlineAlert } from "../../shared/components/ui/InlineAlert.jsx";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
-import { usePersonalDashboard } from "../../features/dashboard/hooks/usePersonalDashboard.js";
-import { useTasks } from "../../features/tasks/hooks/useTasks.js";
-import { useProjects } from "../../features/projects/hooks/useProjects.js";
+import {
+  usePersonalDashboard,
+  hasFreshPersonalDashboardCache,
+} from "../../features/dashboard/hooks/usePersonalDashboard.js";
+import {
+  useTasks,
+  hasFreshTasksCache,
+} from "../../features/tasks/hooks/useTasks.js";
+import {
+  useProjects,
+  hasFreshProjectsCache,
+} from "../../features/projects/hooks/useProjects.js";
 import { useNotifications } from "../../features/notifications/hooks/useNotifications.js";
 import { useDynamicGreeting } from "../../shared/hooks/useDynamicGreeting.js";
 import { openTaskOverview } from "../../features/tasks/store/taskSlice.js";
@@ -21,6 +36,7 @@ import {
   computeProjectMetrics,
   computeTaskMetrics,
 } from "../../features/dashboard/utils/dashboardMetrics.js";
+import { orchestrateDashboardFetch } from "../../features/dashboard/utils/dashboardOrchestrator.js";
 
 /**
  * Presentation Layer: DashboardPage
@@ -39,15 +55,64 @@ export const DashboardPage = () => {
     loading: dashboardLoading,
     error: dashboardError,
     refreshDashboard,
-  } = usePersonalDashboard();
-  const { allTasks = [], loading: tasksLoading, addTask } = useTasks();
-  const { allProjects = [], loading: projectsLoading } = useProjects();
+  } = usePersonalDashboard({ autoFetch: false });
+  const {
+    allTasks = [],
+    loading: tasksLoading,
+    fetchTasks,
+    addTask,
+  } = useTasks({ autoFetch: false });
+  const {
+    allProjects = [],
+    loading: projectsLoading,
+    fetchProjects,
+  } = useProjects({ autoFetch: false });
   const {
     notifications = [],
     unreadCount = 0,
     markAsRead,
-  } = useNotifications();
+    refreshNotifications,
+  } = useNotifications({ autoFetch: false });
   const greeting = useDynamicGreeting();
+
+  const [hasWarmCache] = useState(() =>
+    Boolean(
+      hasFreshPersonalDashboardCache() &&
+      hasFreshTasksCache() &&
+      hasFreshProjectsCache(),
+    ),
+  );
+  const [initialSettled, setInitialSettled] = useState(() => hasWarmCache);
+
+  const runDashboardLoad = useCallback(
+    async ({ force = false, signal } = {}) => {
+      try {
+        return await orchestrateDashboardFetch({
+          refreshDashboard,
+          fetchTasks,
+          fetchProjects,
+          refreshNotifications,
+          force,
+          signal,
+        });
+      } finally {
+        if (!signal?.aborted) {
+          setInitialSettled(true);
+        }
+      }
+    },
+    [refreshDashboard, fetchTasks, fetchProjects, refreshNotifications],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    runDashboardLoad({ force: false, signal: controller.signal });
+    return () => {
+      controller.abort();
+    };
+  }, [runDashboardLoad]);
+
+  const showInitialSkeleton = !initialSettled && !hasWarmCache;
 
   const [activeTaskFilter, setActiveTaskFilter] = useState("ALL");
   const overviewTask = useSelector((state) => state.tasks?.overviewTask);
@@ -111,10 +176,32 @@ export const DashboardPage = () => {
   const handleCreateQuickTask = useCallback(
     async (taskPayload) => {
       const created = await addTask(taskPayload);
-      refreshDashboard?.().catch(() => {});
+      await orchestrateDashboardFetch({
+        refreshDashboard,
+        fetchTasks,
+        fetchProjects,
+        refreshNotifications,
+        force: true,
+      });
       return created;
     },
-    [addTask, refreshDashboard],
+    [
+      addTask,
+      refreshDashboard,
+      fetchTasks,
+      fetchProjects,
+      refreshNotifications,
+    ],
+  );
+
+  const handleRefreshDashboard = useCallback(
+    () => runDashboardLoad({ force: true }),
+    [runDashboardLoad],
+  );
+
+  const handleOpenTimeline = useCallback(
+    () => navigate(ROUTES.TIMELINE),
+    [navigate],
   );
 
   return (
@@ -122,15 +209,22 @@ export const DashboardPage = () => {
       {/* Dynamic Greeting Header */}
       <div className="bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) flex flex-col sm:flex-row justify-between">
         <div className="px-6 pt-5 pb-3 sm:py-5 flex flex-col justify-center">
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight">
             {greeting}, {firstName}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 tabular-nums">
-            {taskMetrics.pendingCount} pending{" "}
-            {taskMetrics.pendingCount === 1 ? "task" : "tasks"} across{" "}
-            {projectMetrics.totalProjects}{" "}
-            {projectMetrics.totalProjects === 1 ? "project" : "projects"}
-          </p>
+          {showInitialSkeleton ? (
+            <div
+              className="h-4 sm:h-5 w-52 rounded bg-surface-subtle animate-pulse mt-1"
+              aria-label="Loading workspace summary"
+            />
+          ) : (
+            <p className="text-xs sm:text-sm text-slate-500 mt-1 tabular-nums">
+              {taskMetrics.pendingCount} pending{" "}
+              {taskMetrics.pendingCount === 1 ? "task" : "tasks"} across{" "}
+              {projectMetrics.totalProjects}{" "}
+              {projectMetrics.totalProjects === 1 ? "project" : "projects"}
+            </p>
+          )}
         </div>
 
         <DashboardWeatherClock />
@@ -146,7 +240,7 @@ export const DashboardPage = () => {
               variant="secondary"
               size="sm"
               leftIcon={RefreshCw}
-              onClick={() => refreshDashboard()}
+              onClick={handleRefreshDashboard}
             >
               Retry
             </Button>
@@ -160,7 +254,10 @@ export const DashboardPage = () => {
         taskMetrics={taskMetrics}
         activeTaskFilter={activeTaskFilter}
         onSelectFilter={handleSelectFilterFromKpi}
-        loading={dashboardLoading && tasksLoading && projectsLoading}
+        loading={
+          showInitialSkeleton ||
+          (dashboardLoading && tasksLoading && projectsLoading)
+        }
       />
 
       {/* Main Two-Column Grid */}
@@ -171,7 +268,7 @@ export const DashboardPage = () => {
             tasks={taskMetrics.myTasks}
             serverStats={dashboardData?.taskCompletionStats}
             taskDonePercent={taskMetrics.taskDonePercent}
-            loading={dashboardLoading && tasksLoading}
+            loading={showInitialSkeleton || (dashboardLoading && tasksLoading)}
           />
 
           <div ref={tasksSectionRef}>
@@ -181,7 +278,9 @@ export const DashboardPage = () => {
               selectedTaskId={selectedTaskId}
               onFilterChange={setActiveTaskFilter}
               onTaskClick={handleOpenTask}
-              loading={tasksLoading && dashboardLoading}
+              loading={
+                showInitialSkeleton || (tasksLoading && dashboardLoading)
+              }
             />
           </div>
         </div>
@@ -197,9 +296,9 @@ export const DashboardPage = () => {
             notifications={notifications}
             unreadCount={unreadCount}
             recentActivitiesFallback={dashboardData?.myRecentActivities}
-            loading={dashboardLoading}
+            loading={showInitialSkeleton || dashboardLoading}
             onOpenTask={handleOpenTask}
-            onOpenTimeline={() => navigate(ROUTES.TIMELINE)}
+            onOpenTimeline={handleOpenTimeline}
             onCreateQuickTask={handleCreateQuickTask}
             onMarkNotificationRead={markAsRead}
             onNavigate={navigate}

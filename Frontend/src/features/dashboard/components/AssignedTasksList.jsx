@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -47,42 +47,62 @@ export const AssignedTasksList = ({
   loading = false,
 }) => {
   const [page, setPage] = useState(1);
-  const todayStr = formatDateForInput(new Date());
+  const [prevFilter, setPrevFilter] = useState(activeFilter);
+  const todayStr = useMemo(() => formatDateForInput(new Date()), []);
 
-  useEffect(() => {
+  if (activeFilter !== prevFilter) {
+    setPrevFilter(activeFilter);
     setPage(1);
-  }, [activeFilter]);
+  }
 
-  const filterTabs = [
-    { id: "ALL", label: "All Mine", count: categorized.ALL?.length ?? 0 },
-    {
-      id: "IN_PROGRESS",
-      label: "In Progress",
-      count: categorized.IN_PROGRESS?.length ?? 0,
+  const handleFilterChange = useCallback(
+    (nextFilter) => {
+      setPage(1);
+      onFilterChange?.(nextFilter);
     },
-    {
-      id: "OVERDUE",
-      label: "Overdue",
-      count: categorized.OVERDUE?.length ?? 0,
-    },
-    {
-      id: "DUE_TODAY",
-      label: "Due Today",
-      count: categorized.DUE_TODAY?.length ?? 0,
-    },
-    {
-      id: "COMPLETED",
-      label: "Completed",
-      count: categorized.COMPLETED?.length ?? 0,
-    },
-  ];
+    [onFilterChange],
+  );
 
-  const displayedTasks = categorized[activeFilter] || categorized.ALL || [];
-  const totalPages = Math.max(1, Math.ceil(displayedTasks.length / PAGE_SIZE));
+  const filterTabs = useMemo(
+    () => [
+      { id: "ALL", label: "All Mine", count: categorized.ALL?.length ?? 0 },
+      {
+        id: "IN_PROGRESS",
+        label: "In Progress",
+        count: categorized.IN_PROGRESS?.length ?? 0,
+      },
+      {
+        id: "OVERDUE",
+        label: "Overdue",
+        count: categorized.OVERDUE?.length ?? 0,
+      },
+      {
+        id: "DUE_TODAY",
+        label: "Due Today",
+        count: categorized.DUE_TODAY?.length ?? 0,
+      },
+      {
+        id: "COMPLETED",
+        label: "Completed",
+        count: categorized.COMPLETED?.length ?? 0,
+      },
+    ],
+    [categorized],
+  );
+
+  const displayedTasks = useMemo(
+    () => categorized[activeFilter] || categorized.ALL || [],
+    [categorized, activeFilter],
+  );
+  const totalPages = useMemo(
+    () => Math.max(1, Math.ceil(displayedTasks.length / PAGE_SIZE)),
+    [displayedTasks.length],
+  );
   const safePage = Math.min(page, totalPages);
-  const paginatedTasks = displayedTasks.slice(
-    (safePage - 1) * PAGE_SIZE,
-    safePage * PAGE_SIZE,
+  const paginatedTasks = useMemo(
+    () =>
+      displayedTasks.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [displayedTasks, safePage],
   );
 
   return (
@@ -101,19 +121,36 @@ export const AssignedTasksList = ({
         <SegmentedTabs
           tabs={filterTabs}
           activeTab={activeFilter}
-          onChange={onFilterChange}
+          onChange={handleFilterChange}
           ariaLabel="Filter personal tasks"
           className="w-fit lg:ml-auto"
         />
       </div>
 
       {loading && displayedTasks.length === 0 ? (
-        <div className="space-y-2.5 animate-pulse">
-          {Array.from({ length: 4 }).map((_, idx) => (
+        <div
+          className="space-y-2.5 animate-pulse"
+          aria-label="Loading assigned tasks"
+        >
+          {Array.from({ length: PAGE_SIZE }).map((_, idx) => (
             <div
               key={idx}
-              className="h-16 rounded-xl bg-surface-input border border-border-default/70"
-            />
+              className="flex items-center justify-between gap-4 py-3 px-4 rounded-xl border border-border-default/70 bg-surface-input/70"
+            >
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="h-8 w-8 rounded-lg bg-surface-subtle shrink-0" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="h-4 w-44 max-w-full rounded bg-surface-subtle" />
+                  <div className="h-3 w-56 max-w-full rounded bg-surface-subtle" />
+                </div>
+              </div>
+              <div className="hidden sm:flex items-center gap-3 shrink-0">
+                <div className="h-5 w-16 rounded-full bg-surface-subtle" />
+                <div className="h-5 w-20 rounded-full bg-surface-subtle" />
+                <div className="hidden md:block h-3 w-20 rounded bg-surface-subtle" />
+                <div className="h-6 w-6 rounded-full bg-surface-subtle" />
+              </div>
+            </div>
           ))}
         </div>
       ) : paginatedTasks.length > 0 ? (
