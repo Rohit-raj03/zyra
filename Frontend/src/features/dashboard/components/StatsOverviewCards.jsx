@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback } from "react";
+import React from "react";
 import {
   FolderKanban,
   ClipboardList,
@@ -20,32 +20,29 @@ const SegmentedStatusFooter = ({
   overdueCount = 0,
   ariaLabel,
 }) => {
-  const segments = useMemo(
-    () => [
-      {
-        key: "done",
-        label: "done",
-        count: doneCount,
-        width: calcPercent(doneCount, total),
-        colorClass: "bg-accent-emerald",
-      },
-      {
-        key: "active",
-        label: "active",
-        count: activeCount,
-        width: calcPercent(activeCount, total),
-        colorClass: "bg-primary",
-      },
-      {
-        key: "overdue",
-        label: "overdue",
-        count: overdueCount,
-        width: calcPercent(overdueCount, total),
-        colorClass: "bg-accent-rose",
-      },
-    ],
-    [doneCount, activeCount, overdueCount, total],
-  );
+  const segments = [
+    {
+      key: "done",
+      label: "done",
+      count: doneCount,
+      width: calcPercent(doneCount, total),
+      colorClass: "bg-accent-emerald",
+    },
+    {
+      key: "active",
+      label: "active",
+      count: activeCount,
+      width: calcPercent(activeCount, total),
+      colorClass: "bg-primary",
+    },
+    {
+      key: "overdue",
+      label: "overdue",
+      count: overdueCount,
+      width: calcPercent(overdueCount, total),
+      colorClass: "bg-accent-rose",
+    },
+  ];
 
   return (
     <div className="space-y-2.5 w-full">
@@ -113,65 +110,20 @@ export const StatsOverviewCards = ({
     taskDonePercent = 0,
   } = taskMetrics || {};
 
-  const handleSelectAll = useCallback(
-    () => onSelectFilter?.("ALL"),
-    [onSelectFilter],
-  );
-  const handleSelectInProgress = useCallback(
-    () => onSelectFilter?.("IN_PROGRESS"),
-    [onSelectFilter],
-  );
-  const handleSelectOverdue = useCallback(
-    () => onSelectFilter?.("OVERDUE"),
-    [onSelectFilter],
-  );
-
-  if (loading) {
+  if (loading && totalProjects === 0 && totalTasks === 0) {
     return (
-      <div
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
-        aria-label="Loading dashboard metrics"
-      >
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, idx) => (
           <div
             key={idx}
-            className="bg-surface-card border border-border-default rounded-xl p-4 sm:p-5 shadow-(--shadow-card) flex flex-col justify-between gap-4 animate-pulse"
+            className="bg-surface-card border border-border-default rounded-xl p-5 shadow-(--shadow-card) animate-pulse space-y-4"
           >
-            {/* Row 1: Header */}
-            <div className="flex items-center justify-between gap-3 w-full">
+            <div className="flex items-center justify-between">
               <div className="h-3.5 w-24 rounded bg-surface-subtle" />
-              <div className="h-10 w-10 rounded-xl bg-surface-subtle shrink-0" />
+              <div className="h-10 w-10 rounded-xl bg-surface-subtle" />
             </div>
-
-            {/* Row 2: KPI + Right Ratio/Badge Stack */}
-            {idx < 2 ? (
-              <div className="flex items-end justify-between gap-3 w-full">
-                <div className="h-8 w-14 rounded bg-surface-subtle" />
-                <div className="flex flex-col items-end gap-1.5">
-                  <div className="h-3 w-10 rounded bg-surface-subtle" />
-                  <div className="h-5 w-16 rounded-full bg-surface-subtle" />
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-3 w-full">
-                <div className="h-8 w-14 rounded bg-surface-subtle" />
-                <div className="h-5 w-20 rounded-full bg-surface-subtle" />
-              </div>
-            )}
-
-            {/* Row 3: Footer (Bar + Legend or Subtitle) */}
-            {idx < 2 ? (
-              <div className="space-y-2.5 w-full">
-                <div className="h-2.5 w-full rounded-full bg-surface-subtle" />
-                <div className="flex items-center gap-3">
-                  <div className="h-3 w-12 rounded bg-surface-subtle" />
-                  <div className="h-3 w-12 rounded bg-surface-subtle" />
-                  <div className="h-3 w-14 rounded bg-surface-subtle" />
-                </div>
-              </div>
-            ) : (
-              <div className="h-4 w-36 rounded bg-surface-subtle" />
-            )}
+            <div className="h-8 w-16 rounded bg-surface-subtle" />
+            <div className="h-2.5 w-full rounded-full bg-surface-subtle" />
           </div>
         ))}
       </div>
@@ -210,7 +162,7 @@ export const StatsOverviewCards = ({
         title="Total Assigned"
         icon={ClipboardList}
         iconTone="primary"
-        onClick={handleSelectAll}
+        onClick={() => onSelectFilter?.("ALL")}
         isActive={activeTaskFilter === "ALL"}
       >
         <div className="flex items-end justify-between gap-3 w-full">
@@ -236,12 +188,12 @@ export const StatsOverviewCards = ({
         />
       </StatCard>
 
-      {/* Card 3 — In Progress / Todo */}
+      {/* Card 3 — In Progress & Todo */}
       <StatCard
-        title="In Progress / Todo"
+        title="In Progress & Todo"
         icon={Clock3}
         iconTone="primary"
-        onClick={handleSelectInProgress}
+        onClick={() => onSelectFilter?.("IN_PROGRESS")}
         isActive={activeTaskFilter === "IN_PROGRESS"}
       >
         <div className="flex items-center justify-between gap-3 w-full">
@@ -258,24 +210,20 @@ export const StatsOverviewCards = ({
         </p>
       </StatCard>
 
-      {/* Card 4 — Overdue */}
+      {/* Card 4 — Overdue Tasks */}
       <StatCard
-        title="Overdue"
+        title="Overdue Tasks"
         icon={AlertTriangle}
         iconTone="rose"
         activeTone="rose"
-        onClick={handleSelectOverdue}
+        onClick={() => onSelectFilter?.("OVERDUE")}
         isActive={activeTaskFilter === "OVERDUE"}
       >
         <div className="flex items-center justify-between gap-3 w-full">
           <span className="text-3xl font-bold text-slate-900 tabular-nums tracking-tight leading-none">
             {String(overdueCount).padStart(2, "0")}
           </span>
-          {overdueCount > 0 ? (
-            <Badge variant="danger">Action needed</Badge>
-          ) : (
-            <Badge variant="default">On schedule</Badge>
-          )}
+          <Badge variant="danger">Action needed</Badge>
         </div>
 
         <p className="text-xs font-medium text-slate-500 truncate">

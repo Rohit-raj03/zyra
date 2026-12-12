@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo } from "react";
 import { BarChart3 } from "lucide-react";
 import { Badge } from "../../../shared/components/ui/Badge.jsx";
 import { SegmentedTabs } from "../../../shared/components/ui/SegmentedTabs.jsx";
@@ -104,13 +104,10 @@ export const CompletionVelocityChart = ({
     [tasks]
   );
 
-  const computedDonePercent = useMemo(
-    () =>
-      taskDonePercent !== null && taskDonePercent !== undefined
-        ? taskDonePercent
-        : calcPercent(completedCount, tasks.length),
-    [taskDonePercent, completedCount, tasks.length],
-  );
+  const computedDonePercent =
+    taskDonePercent !== null && taskDonePercent !== undefined
+      ? taskDonePercent
+      : calcPercent(completedCount, tasks.length);
 
   const { buckets, maxScale, yTicks } = useMemo(() => {
     const serverSeries = serverStats?.[activeTab];
@@ -143,14 +140,7 @@ export const CompletionVelocityChart = ({
     };
   }, [activeTab, serverStats, tasks]);
 
-  const hasAnyActivity = useMemo(
-    () => buckets.some((b) => b.total > 0),
-    [buckets],
-  );
-
-  const handleClearHover = useCallback(() => {
-    setHoveredIdx(null);
-  }, []);
+  const hasAnyActivity = buckets.some((b) => b.total > 0);
 
   return (
     <div className="bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) p-5 sm:p-6">
@@ -197,10 +187,7 @@ export const CompletionVelocityChart = ({
       </div>
 
       {loading && !hasAnyActivity ? (
-        <div
-          className="h-56 flex items-end justify-between gap-4 px-8 pb-6 animate-pulse"
-          aria-label="Loading completion velocity chart"
-        >
+        <div className="h-52 flex items-end justify-between gap-4 px-8 pb-6 animate-pulse">
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
@@ -253,9 +240,9 @@ export const CompletionVelocityChart = ({
                       key={`${activeTab}-${bucket.label}-${idx}`}
                       className="relative flex-1 max-w-12 h-full flex flex-col justify-end items-center group rounded-lg focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
                       onMouseEnter={() => setHoveredIdx(idx)}
-                      onMouseLeave={handleClearHover}
+                      onMouseLeave={() => setHoveredIdx(null)}
                       onFocus={() => setHoveredIdx(idx)}
-                      onBlur={handleClearHover}
+                      onBlur={() => setHoveredIdx(null)}
                       tabIndex={0}
                       title={`${bucket.label}: ${bucket.completed}/${bucket.total}`}
                       aria-label={`${bucket.label}: ${bucket.completed} of ${bucket.total} completed`}
