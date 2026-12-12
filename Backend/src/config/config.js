@@ -37,9 +37,10 @@ export const config = {
   SMTP_SECURE: process.env.SMTP_SECURE === "true",
   SMTP_EMAIL: process.env.SMTP_EMAIL || process.env.SMTP_USER,
   SMTP_APP_PASSWORD: process.env.SMTP_APP_PASSWORD || process.env.SMTP_PASS,
-  RESEND_API_KEY: process.env.RESEND_API_KEY,
   INVITATION_EXPIRY_HOURS: Number(process.env.INVITATION_EXPIRY_HOURS) || 48,
 };
+
+export default config;
 
 /**
  * Validate critical runtime secrets and configuration on server startup.
@@ -70,5 +71,3 @@ export const validateConfig = () => {
     }
   }
 };
-
-export default config;
