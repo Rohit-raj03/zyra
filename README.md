@@ -68,7 +68,7 @@ flowchart TB
 ## 📁 Repository Directory Map
 
 ```text
-AgentraTeam/
+ZYRA/
 ├── Backend/                              # Express.js REST API Server
 │   ├── src/
 │   │   ├── app/
