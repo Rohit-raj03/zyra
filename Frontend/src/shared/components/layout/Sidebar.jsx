@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutGrid,
@@ -9,7 +9,7 @@ import {
   Send,
   FolderPlus,
   PanelLeftClose,
-  PanelLeftOpen,
+  PanelLeft,
   X,
 } from "lucide-react";
 
@@ -20,22 +20,68 @@ import { storage } from "../../utils/localStorage.js";
 /**
  * Shared Layout Component: Sidebar
  * Layer: shared/components/layout/
- * Responsibility: Responsive navigation sidebar.
- * - Desktop (>= 1024px): Permanent in-flow sidebar with zero outer border radius,
- *   compact 240px width (or 68px collapsed), and smooth expand/collapse toggle.
- * - Mobile & Tablet (< 1024px): Clean slide-out overlay drawer (zero layout displacement when closed).
+ * Governed by Master Design System (design.md):
+ * - Smooth left-to-right expand & right-to-left collapse using cubic-bezier(0.22, 1, 0.36, 1)
+ * - Centered collapsed icon buttons (w-10 justify-center mx-auto px-0)
+ * - Fixed non-shrinking mobile drawer header controls (min-w-9 min-h-9 shrink-0) & 44px logo
  */
 export const Sidebar = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
 
-  // Remember collapsed preference across reloads
   const [isCollapsed, setIsCollapsed] = useState(() =>
     Boolean(storage.get("agentrazira_sidebar_collapsed", false)),
   );
 
   const [activeTooltip, setActiveTooltip] = useState(null);
 
+  // Mobile drawer smooth exit animation state
+  const [shouldRenderMobile, setShouldRenderMobile] = useState(isOpen);
+  const [isMobileAnimatingIn, setIsMobileAnimatingIn] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setShouldRenderMobile(true);
+      const raf = requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setIsMobileAnimatingIn(true);
+        });
+      });
+      return () => cancelAnimationFrame(raf);
+    } else {
+      setIsMobileAnimatingIn(false);
+      const timer = setTimeout(() => {
+        setShouldRenderMobile(false);
+      }, 280);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen]);
+
+  const handleCloseDrawer = useCallback(() => {
+    setIsMobileAnimatingIn(false);
+    setTimeout(() => {
+      onClose?.();
+    }, 240);
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") handleCloseDrawer();
+    };
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, handleCloseDrawer]);
+
   const handleToggleCollapse = () => {
+    setActiveTooltip(null);
     setIsCollapsed((prev) => {
       const next = !prev;
       storage.set("agentrazira_sidebar_collapsed", next);
@@ -64,52 +110,94 @@ export const Sidebar = ({ isOpen, onClose }) => {
     to: ROUTES.SETTINGS,
   };
 
+  // Shared Button component properties (design.md Blueprint 4)
+  const sharedButtonBase =
+    "select-none tracking-[-0.01em] transition-all duration-200 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 active:scale-[0.985]";
+
+  // Smooth spring-like cubic-bezier for left-to-right & right-to-left motion
+  const slideEasing = "ease-[cubic-bezier(0.22,1,0.36,1)]";
+
+  const getNavItemClasses = ({ isActive }) =>
+    [
+      "group relative flex items-center h-10 rounded-lg text-sm overflow-hidden",
+      sharedButtonBase,
+      isCollapsed ? "w-10 justify-center mx-auto px-0" : "w-full px-2.5",
+      isActive
+        ? "t-surface-primary text-white font-semibold"
+        : "border border-transparent bg-transparent text-slate-600 font-medium hover:bg-slate-100/80 hover:text-slate-900",
+    ].join(" ");
+
   return (
     <>
       {/* ======================================================== */}
       {/* 1. MOBILE & TABLET DRAWER OVERLAY (< 1024px only)        */}
       {/* ======================================================== */}
-      {isOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          {/* Backdrop */}
+      {shouldRenderMobile && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Workspace navigation"
+        >
+          {/* Backdrop with smooth fade */}
           <div
-            onClick={onClose}
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity duration-200 animate-in fade-in"
+            onClick={handleCloseDrawer}
+            className={`fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity duration-300 ${slideEasing} ${
+              isMobileAnimatingIn ? "opacity-100" : "opacity-0"
+            }`}
             aria-hidden="true"
           />
 
-          {/* Drawer Panel */}
-          <aside className="relative z-10 w-60 h-full bg-white flex flex-col shadow-2xl border-r border-slate-200/80 rounded-none animate-in slide-in-from-left duration-200">
-            {/* Drawer Header (Equal height h-20, larger logo and text) */}
-            <div className="h-20 px-4 flex items-center justify-between shrink-0 border-b border-slate-200/80">
-              <div
-                onClick={() => {
-                  navigate(ROUTES.DASHBOARD);
-                  onClose?.();
-                }}
-                className="flex items-center gap-3 cursor-pointer min-w-0 group"
-              >
-                <img
-                  src={BRAND.PRODUCT_LOGO_PATH}
-                  alt="ZYRA"
-                  className="w-9 h-9 object-contain shrink-0 drop-shadow-xs transition-transform group-hover:scale-105"
-                />
-                <span className="font-extrabold text-slate-900 text-lg tracking-tight truncate">
-                  Zyra
-                </span>
+          {/* Drawer Panel: Left-to-Right on Open, Right-to-Left on Close */}
+          <aside
+            className={`relative z-10 w-60 h-full bg-surface-card flex flex-col shadow-(--shadow-elevated) border-r border-border-default rounded-none transform transition-transform duration-300 ${slideEasing} will-change-transform ${
+              isMobileAnimatingIn ? "translate-x-0" : "-translate-x-full"
+            }`}
+          >
+            {/* Drawer Header */}
+            <div className="h-20 px-4 flex items-center justify-between gap-2 shrink-0 border-b border-slate-100">
+              {/* Brand Cluster: Logo (clickable w/ hover) + Title/Subtitle as plain text */}
+              <div className="flex items-center min-w-0 group">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate(ROUTES.DASHBOARD);
+                    handleCloseDrawer();
+                  }}
+                  className="p-1 rounded-lg shrink-0 cursor-pointer transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                  title={BRAND.PRODUCT_NAME}
+                  aria-label={BRAND.PRODUCT_NAME}
+                >
+                  <img
+                    src={BRAND.PRODUCT_LOGO_PATH}
+                    alt={BRAND.PRODUCT_NAME}
+                    className="w-11 h-11 min-w-9 min-h-9 object-contain drop-shadow-xs transition-transform hover:scale-105"
+                  />
+                </button>
+
+                {/* Brand Text: Plain text (not a button), always visible in drawer */}
+                <div className="overflow-hidden transition-all duration-300 max-w-40 opacity-100 translate-x-0 ml-2.5">
+                  <span className="block font-bold text-slate-900 text-[17px] tracking-tight leading-none">
+                    {BRAND.PRODUCT_NAME}
+                  </span>
+                  <span className="block text-[10px] font-medium text-slate-500 whitespace-nowrap leading-tight mt-1 truncate">
+                    {BRAND.PRODUCT_SHORT_ATTRIBUTION}
+                  </span>
+                </div>
               </div>
+
               <button
                 type="button"
-                onClick={onClose}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                onClick={handleCloseDrawer}
+                className={`w-9 h-9 min-w-9 min-h-9 p-0 rounded-lg border border-transparent bg-transparent text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 flex items-center justify-center shrink-0 ${sharedButtonBase}`}
                 aria-label="Close navigation menu"
               >
-                <X size={20} />
+                <X size={18} strokeWidth={2.1} />
               </button>
             </div>
 
             {/* Drawer Nav Items */}
-            <nav className="flex-1 flex flex-col gap-2.5 px-3 py-4 overflow-y-auto">
+            <nav className="thin-scrollbar flex-1 flex flex-col gap-1.5 px-3 py-4 overflow-y-auto">
               {primaryNavItems.map((item) => {
                 const Icon = item.icon;
 
@@ -117,20 +205,20 @@ export const Sidebar = ({ isOpen, onClose }) => {
                   return (
                     <div
                       key={item.label}
-                      className="flex items-center justify-between px-3.5 h-11 rounded-xl text-slate-400 bg-slate-50/60 cursor-not-allowed select-none text-sm border border-slate-100/60"
+                      className="flex items-center justify-between px-3 h-10 rounded-lg text-slate-400 bg-surface-input/70 opacity-55 cursor-not-allowed select-none text-sm border border-slate-100"
                       aria-disabled="true"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <Icon
-                          size={20}
-                          strokeWidth={2.2}
-                          className="text-slate-300"
+                          size={18}
+                          strokeWidth={2}
+                          className="text-slate-400 shrink-0"
                         />
                         <span className="truncate font-medium text-slate-400">
                           {item.label}
                         </span>
                       </div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-400 border border-slate-200/80">
+                      <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-surface-subtle text-slate-500 border border-border-default leading-none shrink-0">
                         {item.badge || "Soon"}
                       </span>
                     </div>
@@ -141,40 +229,64 @@ export const Sidebar = ({ isOpen, onClose }) => {
                   <NavLink
                     key={item.to}
                     to={item.to}
-                    onClick={onClose}
+                    onClick={handleCloseDrawer}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 px-3.5 h-11 rounded-xl transition-colors ${
+                      `group flex items-center gap-2.5 px-3 h-10 rounded-lg text-sm ${sharedButtonBase} ${
                         isActive
-                          ? "bg-primary text-white shadow-xs font-semibold"
-                          : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium"
-                      } text-sm`
+                          ? "t-surface-primary text-white font-semibold"
+                          : "border border-transparent bg-transparent text-slate-600 font-medium hover:bg-slate-100/80 hover:text-slate-900"
+                      }`
                     }
                   >
-                    <Icon size={20} strokeWidth={2.2} />
-                    <span className="truncate">{item.label}</span>
+                    {({ isActive }) => (
+                      <>
+                        <Icon
+                          size={18}
+                          strokeWidth={2.1}
+                          className={`shrink-0 transition-colors ${
+                            isActive
+                              ? "text-white opacity-95"
+                              : "text-slate-400 group-hover:text-slate-700"
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </>
+                    )}
                   </NavLink>
                 );
               })}
             </nav>
 
-            {/* Drawer Settings at Bottom */}
-            <div className="p-3 pb-5 border-t border-slate-100 shrink-0">
+            {/* Drawer Settings Footer */}
+            <div className="p-3 pb-4 border-t border-slate-100 shrink-0">
               <NavLink
                 to={settingsNavItem.to}
-                onClick={onClose}
+                onClick={handleCloseDrawer}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3.5 h-11 rounded-xl transition-colors ${
+                  `group flex items-center gap-2.5 px-3 h-10 rounded-lg text-sm ${sharedButtonBase} ${
                     isActive
-                      ? "bg-primary text-white shadow-xs font-semibold"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium"
-                  } text-sm`
+                      ? "t-surface-primary text-white font-semibold"
+                      : "border border-transparent bg-transparent text-slate-600 font-medium hover:bg-slate-100/80 hover:text-slate-900"
+                  }`
                 }
               >
-                {(() => {
+                {({ isActive }) => {
                   const SettingsIcon = settingsNavItem.icon;
-                  return <SettingsIcon size={20} strokeWidth={2.2} />;
-                })()}
-                <span className="truncate">{settingsNavItem.label}</span>
+                  return (
+                    <>
+                      <SettingsIcon
+                        size={18}
+                        strokeWidth={2.1}
+                        className={`shrink-0 transition-colors ${
+                          isActive
+                            ? "text-white opacity-95"
+                            : "text-slate-400 group-hover:text-slate-700"
+                        }`}
+                      />
+                      <span className="truncate">{settingsNavItem.label}</span>
+                    </>
+                  );
+                }}
               </NavLink>
             </div>
           </aside>
@@ -186,74 +298,86 @@ export const Sidebar = ({ isOpen, onClose }) => {
       {/* ======================================================== */}
       <aside
         onMouseLeave={() => setActiveTooltip(null)}
-        className={`hidden lg:flex flex-col shrink-0 h-screen bg-white border-r border-slate-200/80 rounded-none relative z-40 overflow-visible transition-all duration-200 ease-in-out ${
+        className={`hidden lg:flex flex-col shrink-0 h-screen sticky top-0 bg-surface-card border-r border-border-default rounded-none z-40 overflow-visible transition-[width] duration-300 ${slideEasing} will-change-[width] ${
           isCollapsed ? "w-17" : "w-60"
         }`}
       >
-        {/* Top Header / Branding Section (Equal height to Navbar h-20, aligned logo, text, and collapse toggle) */}
+        {/* Top Header / Branding Section */}
         <div
-          className={`relative h-20 flex items-center shrink-0 border-b border-slate-200/80 ${
-            isCollapsed ? "justify-center px-2" : "justify-between px-4"
+          className={`relative h-20 flex items-center shrink-0 border-b border-slate-100 ${
+            isCollapsed ? "justify-center px-2" : "justify-between px-3.5"
           }`}
         >
-          {isCollapsed ? (
-            <div
+          {/* Brand Cluster: Logo (clickable w/ hover) + Title/Subtitle as plain text */}
+          <div className="flex items-center min-w-0 group">
+            <button
+              type="button"
               onClick={() => navigate(ROUTES.DASHBOARD)}
-              className="flex items-center justify-center cursor-pointer group py-1"
-              title="ZYRA"
+              className={`p-1 rounded-lg shrink-0 cursor-pointer transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+                isCollapsed ? "p-0.5" : ""
+              }`}
+              title={BRAND.PRODUCT_NAME}
+              aria-label={BRAND.PRODUCT_NAME}
             >
               <img
                 src={BRAND.PRODUCT_LOGO_PATH}
-                alt="ZYRA"
-                className="w-9 h-9 object-contain drop-shadow-xs transition-transform group-hover:scale-105"
+                alt={BRAND.PRODUCT_NAME}
+                className="w-11 h-11 min-w-11 min-h-11 object-contain shrink-0 drop-shadow-xs transition-transform duration-200 hover:scale-105"
               />
-            </div>
-          ) : (
-            <div
-              onClick={() => navigate(ROUTES.DASHBOARD)}
-              className="flex items-center gap-3 cursor-pointer min-w-0 group"
-            >
-              <img
-                src={BRAND.PRODUCT_LOGO_PATH}
-                alt="ZYRA"
-                className="w-9 h-9 object-contain shrink-0 drop-shadow-xs transition-transform group-hover:scale-105"
-              />
-              <div className="min-w-0">
-                <span className="block font-extrabold text-slate-900 text-lg tracking-tight truncate leading-tight">
-                  Zyra
-                </span>
-                <span className="block text-[10px] font-medium text-slate-400 truncate leading-tight">
-                  A product by CloudAgentra
-                </span>
-              </div>
-            </div>
-          )}
+            </button>
 
-          {/* Collapse / Expand Toggle Button linked directly to Header Logo section */}
+            {/* Brand Text: Plain text (not a button), hides smoothly on collapse */}
+            <div
+              className={`overflow-hidden transition-all duration-300 ${slideEasing} ${
+                isCollapsed
+                  ? "max-w-0 opacity-0 -translate-x-2 ml-0 pointer-events-none"
+                  : "max-w-40 opacity-100 translate-x-0 ml-2.5"
+              }`}
+            >
+              <span className="block font-bold text-slate-900 text-lg tracking-tight truncate leading-tight">
+                {BRAND.PRODUCT_NAME}
+              </span>
+              <span className="block text-[11px] font-medium text-slate-500 whitespace-nowrap leading-tight mt-0.5 truncate">
+                {BRAND.PRODUCT_SHORT_ATTRIBUTION}
+              </span>
+            </div>
+          </div>
+
+          {/* Collapse / Expand Toggle Button */}
           <button
             type="button"
             onClick={handleToggleCollapse}
-            className={`flex items-center justify-center p-1.5 rounded-xl text-slate-400 bg-transparent border border-transparent hover:text-slate-800 hover:bg-slate-100 hover:border-slate-300/80 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 ${
+            className={[
+              "rounded-full flex items-center justify-center shrink-0",
+              "text-slate-500 hover:bg-slate-200/70 hover:text-slate-800",
+              "active:scale-95 transition-all duration-200 cursor-pointer",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300",
               isCollapsed
-                ? "absolute right-0 translate-x-1/2 top-1/2 -translate-y-1/2 z-40"
-                : "shrink-0"
-            }`}
+                ? "w-6 h-6 absolute right-0 translate-x-1/2 top-1/2 -translate-y-1/2 z-40 bg-white border border-slate-200 shadow-xs"
+                : "w-8 h-8 bg-transparent",
+            ]
+              .filter(Boolean)
+              .join(" ")}
             title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!isCollapsed}
           >
             {isCollapsed ? (
-              <PanelLeftOpen size={18} strokeWidth={1.8} />
+              <PanelLeft size={13} strokeWidth={2} className="w-3.5 h-3.5" />
             ) : (
-              <PanelLeftClose size={18} strokeWidth={1.8} />
+              <PanelLeftClose
+                size={15}
+                strokeWidth={1.9}
+                className="w-3.75 h-3.75"
+              />
             )}
           </button>
         </div>
 
-        {/* Primary Navigation Items with Increased Button Spacing */}
+        {/* Primary Navigation Items */}
         <nav
-          className={`flex-1 flex flex-col gap-2 px-3 py-4 ${
-            isCollapsed ? "overflow-visible" : "overflow-y-auto no-scrollbar"
+          className={`flex-1 flex flex-col gap-1.5 px-3 py-4 ${
+            isCollapsed ? "overflow-visible" : "thin-scrollbar overflow-y-auto"
           }`}
         >
           {primaryNavItems.map((item) => {
@@ -269,36 +393,40 @@ export const Sidebar = ({ isOpen, onClose }) => {
                   onFocus={() => isCollapsed && setActiveTooltip(item.label)}
                   onBlur={() => setActiveTooltip(null)}
                   aria-disabled="true"
-                  className={`group relative flex items-center transition-all duration-150 cursor-not-allowed select-none ${
+                  className={`group relative flex items-center h-10 rounded-lg border border-transparent opacity-55 cursor-not-allowed select-none transition-all duration-200 ${
                     isCollapsed
-                      ? "w-11 h-11 justify-center mx-auto rounded-xl opacity-50 hover:bg-slate-50/50"
-                      : "w-full h-11 px-3.5 gap-3 rounded-xl opacity-60 hover:bg-slate-50/50"
+                      ? "w-10 justify-center mx-auto px-0"
+                      : "w-full px-2.5"
                   }`}
                 >
                   <Icon
-                    size={20}
-                    strokeWidth={2.2}
+                    size={18}
+                    strokeWidth={2}
                     className="shrink-0 text-slate-400"
                   />
 
-                  {!isCollapsed && (
-                    <>
-                      <span className="text-sm tracking-tight truncate font-medium text-slate-400">
-                        {item.label}
-                      </span>
-                      <span className="ml-auto text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-400 border border-slate-200/80">
-                        {item.badge || "Soon"}
-                      </span>
-                    </>
-                  )}
+                  <div
+                    className={`flex items-center flex-1 min-w-0 overflow-hidden transition-all duration-300 ${slideEasing} ${
+                      isCollapsed
+                        ? "max-w-0 opacity-0 -translate-x-2 ml-0"
+                        : "max-w-44 opacity-100 translate-x-0 ml-2.5"
+                    }`}
+                  >
+                    <span className="text-sm truncate font-medium text-slate-400">
+                      {item.label}
+                    </span>
+                    <span className="ml-auto text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-surface-subtle text-slate-500 border border-border-default leading-none shrink-0">
+                      {item.badge || "Soon"}
+                    </span>
+                  </div>
 
-                  {/* Tooltip in Compact Collapsed Mode */}
                   {isCollapsed && activeTooltip === item.label && (
                     <span
+                      role="tooltip"
                       className="absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2
                         bg-slate-900 text-white text-xs font-semibold
-                        px-2.5 py-1 rounded-lg whitespace-nowrap shadow-lg
-                        z-60 pointer-events-none animate-in fade-in zoom-in-95 duration-150 flex items-center"
+                        px-2.5 py-1.5 rounded-lg whitespace-nowrap shadow-(--shadow-elevated)
+                        z-50 pointer-events-none animate-in fade-in zoom-in-95 duration-150 flex items-center"
                     >
                       <span>
                         {item.label} {item.badge && `(${item.badge})`}
@@ -311,132 +439,121 @@ export const Sidebar = ({ isOpen, onClose }) => {
             }
 
             return (
-              <NavLink
+              <div
                 key={item.to}
-                to={item.to}
+                className="relative"
                 onMouseEnter={() => isCollapsed && setActiveTooltip(item.to)}
-                onFocus={() => isCollapsed && setActiveTooltip(item.to)}
-                onBlur={() => setActiveTooltip(null)}
-                aria-label={item.label}
-                className={({ isActive }) =>
-                  `group relative flex items-center transition-all duration-150 ${
-                    isCollapsed
-                      ? "w-11 h-11 justify-center mx-auto rounded-xl"
-                      : "w-full h-11 px-3.5 gap-3 rounded-xl"
-                  } ${
-                    isActive
-                      ? "bg-primary text-white shadow-xs font-semibold"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium"
-                  }`
-                }
+                onMouseLeave={() => setActiveTooltip(null)}
               >
-                {({ isActive }) => (
-                  <>
-                    <Icon
-                      size={20}
-                      strokeWidth={2.2}
-                      className={`shrink-0 transition-colors ${
-                        isActive
-                          ? "text-white"
-                          : "text-slate-400 group-hover:text-slate-700"
-                      }`}
-                    />
-
-                    {!isCollapsed && (
-                      <span
-                        className={`text-sm tracking-tight truncate transition-colors ${
+                <NavLink
+                  to={item.to}
+                  onFocus={() => isCollapsed && setActiveTooltip(item.to)}
+                  onBlur={() => setActiveTooltip(null)}
+                  aria-label={item.label}
+                  className={getNavItemClasses}
+                >
+                  {({ isActive }) => (
+                    <>
+                      <Icon
+                        size={18}
+                        strokeWidth={2.1}
+                        className={`shrink-0 transition-colors ${
                           isActive
-                            ? "font-semibold text-white"
-                            : "font-medium text-slate-600 group-hover:text-slate-900"
+                            ? "text-white opacity-95"
+                            : "text-slate-400 group-hover:text-slate-700"
+                        }`}
+                      />
+
+                      {/* Label slides smoothly left-to-right on expand & right-to-left on collapse */}
+                      <span
+                        className={`text-sm whitespace-nowrap overflow-hidden transition-all duration-300 ${slideEasing} ${
+                          isCollapsed
+                            ? "max-w-0 opacity-0 -translate-x-2 ml-0"
+                            : "max-w-40 opacity-100 translate-x-0 ml-2.5"
                         }`}
                       >
                         {item.label}
                       </span>
-                    )}
+                    </>
+                  )}
+                </NavLink>
 
-                    {/* Tooltip in Compact Collapsed Mode */}
-                    {isCollapsed && activeTooltip === item.to && (
-                      <span
-                        className="absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2
-                          bg-slate-900 text-white text-xs font-semibold
-                          px-2.5 py-1 rounded-lg whitespace-nowrap shadow-lg
-                          z-60 pointer-events-none animate-in fade-in zoom-in-95 duration-150"
-                      >
-                        {item.label}
-                        <span className="absolute -left-1 top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
-                      </span>
-                    )}
-                  </>
+                {isCollapsed && activeTooltip === item.to && (
+                  <span
+                    role="tooltip"
+                    className="absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2
+                      bg-slate-900 text-white text-xs font-semibold
+                      px-2.5 py-1.5 rounded-lg whitespace-nowrap shadow-(--shadow-elevated)
+                      z-50 pointer-events-none animate-in fade-in zoom-in-95 duration-150 flex items-center"
+                  >
+                    <span>{item.label}</span>
+                    <span className="absolute -left-1 top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
+                  </span>
                 )}
-              </NavLink>
+              </div>
             );
           })}
         </nav>
 
-        {/* Bottom Section: Divider & Settings with Increased Spacing */}
-        <div className="px-3 pb-5 pt-2 shrink-0">
-          <div className="border-t border-slate-200/70 my-2 mx-1" />
-          <NavLink
-            to={settingsNavItem.to}
+        {/* Bottom Section: Internal Divider & Settings */}
+        <div className="px-3 pb-4 pt-2 border-t border-slate-100 shrink-0">
+          <div
+            className="relative"
             onMouseEnter={() =>
               isCollapsed && setActiveTooltip(settingsNavItem.to)
             }
-            onFocus={() => isCollapsed && setActiveTooltip(settingsNavItem.to)}
-            onBlur={() => setActiveTooltip(null)}
-            aria-label={settingsNavItem.label}
-            className={({ isActive }) =>
-              `group relative flex items-center transition-all duration-150 ${
-                isCollapsed
-                  ? "w-11 h-11 justify-center mx-auto rounded-xl"
-                  : "w-full h-11 px-3.5 gap-3 rounded-xl"
-              } ${
-                isActive
-                  ? "bg-primary text-white shadow-xs font-semibold"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium"
-              }`
-            }
+            onMouseLeave={() => setActiveTooltip(null)}
           >
-            {({ isActive }) => {
-              const SettingsIcon = settingsNavItem.icon;
-              return (
-                <>
-                  <SettingsIcon
-                    size={20}
-                    strokeWidth={2.2}
-                    className={`shrink-0 transition-colors ${
-                      isActive
-                        ? "text-white"
-                        : "text-slate-400 group-hover:text-slate-700"
-                    }`}
-                  />
-
-                  {!isCollapsed && (
-                    <span
-                      className={`text-sm tracking-tight truncate transition-colors ${
+            <NavLink
+              to={settingsNavItem.to}
+              onFocus={() =>
+                isCollapsed && setActiveTooltip(settingsNavItem.to)
+              }
+              onBlur={() => setActiveTooltip(null)}
+              aria-label={settingsNavItem.label}
+              className={getNavItemClasses}
+            >
+              {({ isActive }) => {
+                const SettingsIcon = settingsNavItem.icon;
+                return (
+                  <>
+                    <SettingsIcon
+                      size={18}
+                      strokeWidth={2.1}
+                      className={`shrink-0 transition-colors ${
                         isActive
-                          ? "font-semibold text-white"
-                          : "font-medium text-slate-600 group-hover:text-slate-900"
+                          ? "text-white opacity-95"
+                          : "text-slate-400 group-hover:text-slate-700"
+                      }`}
+                    />
+
+                    <span
+                      className={`text-sm whitespace-nowrap overflow-hidden transition-all duration-300 ${slideEasing} ${
+                        isCollapsed
+                          ? "max-w-0 opacity-0 -translate-x-2 ml-0"
+                          : "max-w-40 opacity-100 translate-x-0 ml-2.5"
                       }`}
                     >
                       {settingsNavItem.label}
                     </span>
-                  )}
+                  </>
+                );
+              }}
+            </NavLink>
 
-                  {isCollapsed && activeTooltip === settingsNavItem.to && (
-                    <span
-                      className="absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2
-                        bg-slate-900 text-white text-xs font-semibold
-                        px-2.5 py-1 rounded-lg whitespace-nowrap shadow-xl
-                        z-60 pointer-events-none animate-in fade-in zoom-in-95 duration-150"
-                    >
-                      {settingsNavItem.label}
-                      <span className="absolute -left-1 top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
-                    </span>
-                  )}
-                </>
-              );
-            }}
-          </NavLink>
+            {isCollapsed && activeTooltip === settingsNavItem.to && (
+              <span
+                role="tooltip"
+                className="absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2
+                  bg-slate-900 text-white text-xs font-semibold
+                  px-2.5 py-1.5 rounded-lg whitespace-nowrap shadow-(--shadow-elevated)
+                  z-50 pointer-events-none animate-in fade-in zoom-in-95 duration-150 flex items-center"
+              >
+                <span>{settingsNavItem.label}</span>
+                <span className="absolute -left-1 top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
+              </span>
+            )}
+          </div>
         </div>
       </aside>
     </>
