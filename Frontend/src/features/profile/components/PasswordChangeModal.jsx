@@ -2,11 +2,13 @@ import React, { useState, useCallback, useEffect } from "react";
 import { useDispatch } from "react-redux";
 import { Modal } from "../../../shared/components/ui/Modal.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
-import { Input } from "../../../shared/components/ui/Input.jsx";
+import { PasswordInput } from "../../../shared/components/ui/PasswordInput.jsx";
 import { CheckCircle2, AlertCircle, Lock } from "lucide-react";
 import { profileService } from "../services/profile.service.js";
 import { evaluatePasswordRequirements } from "../utils/passwordValidation.js";
 import { setCredentials } from "../../auth/store/authSlice.js";
+import { broadcastAuthEvent } from "../../../shared/api/sessionEvents.js";
+import { showToast } from "../../../shared/utils/toast.js";
 
 /**
  * Feature Component: PasswordChangeModal
@@ -84,6 +86,14 @@ export const PasswordChangeModal = ({ isOpen, onClose, onPasswordUpdated }) => {
           })
         );
       }
+      // Let other open tabs re-hydrate so they don't keep a revoked token.
+      broadcastAuthEvent("CREDENTIALS_UPDATED", {
+        userId:
+          response?.user?.id ||
+          response?.user?._id ||
+          undefined,
+      });
+      showToast.success("Password changed successfully.");
       setIsSubmitting(false);
       onPasswordUpdated?.();
       handleClose();
@@ -109,10 +119,9 @@ export const PasswordChangeModal = ({ isOpen, onClose, onPasswordUpdated }) => {
         )}
 
         {/* Current Password */}
-        <Input
+        <PasswordInput
           label="Current Password"
           name="currentPassword"
-          type="password"
           value={currentPassword}
           onChange={(e) => {
             setCurrentPassword(e.target.value);
@@ -126,10 +135,9 @@ export const PasswordChangeModal = ({ isOpen, onClose, onPasswordUpdated }) => {
         />
 
         {/* New Password */}
-        <Input
+        <PasswordInput
           label="New Password"
           name="newPassword"
-          type="password"
           value={newPassword}
           onChange={(e) => {
             setNewPassword(e.target.value);
@@ -142,10 +150,9 @@ export const PasswordChangeModal = ({ isOpen, onClose, onPasswordUpdated }) => {
         />
 
         {/* Confirm Password */}
-        <Input
+        <PasswordInput
           label="Confirm New Password"
           name="confirmPassword"
-          type="password"
           value={confirmPassword}
           onChange={(e) => {
             setConfirmPassword(e.target.value);

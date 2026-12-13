@@ -1,16 +1,16 @@
 import React, { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { Lock } from "lucide-react";
-import { Input } from "../../shared/components/ui/Input.jsx";
+import { PasswordInput } from "../../shared/components/ui/PasswordInput.jsx";
 import { Button } from "../../shared/components/ui/Button.jsx";
 import { InlineAlert } from "../../shared/components/ui/InlineAlert.jsx";
-import {
-  AuthCardLayout,
-  AuthBackLink,
-} from "../../features/auth/components/AuthCardLayout.jsx";
+import { AuthShell } from "../../shared/components/ui/AuthShell.jsx";
+import { AuthBackLink } from "../../features/auth/components/AuthCardLayout.jsx";
 import { AuthSuccessState } from "../../features/auth/components/AuthSuccessState.jsx";
+import { PasswordRequirements } from "../../features/auth/components/PasswordRequirements.jsx";
 import { authService } from "../../features/auth/services/auth.service.js";
 import { validatePasswordPair } from "../../features/auth/validation/auth.schema.js";
+import { ROUTES } from "../../shared/constants/routes.js";
 import { BRAND } from "../../shared/constants/branding.js";
 
 /**
@@ -20,6 +20,7 @@ import { BRAND } from "../../shared/constants/branding.js";
  */
 export const ResetPasswordPage = () => {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const token = searchParams.get("token") || "";
 
   const [password, setPassword] = useState("");
@@ -54,6 +55,9 @@ export const ResetPasswordPage = () => {
         newPassword: password,
       });
       setSuccess(true);
+      // Strip the one-time reset token from the URL so a page refresh cannot
+      // re-expose (and re-submit) an already-consumed token.
+      navigate(ROUTES.RESET_PASSWORD, { replace: true });
     } catch (err) {
       setError(
         err.message || "Failed to reset password. Link may be expired."
@@ -64,7 +68,7 @@ export const ResetPasswordPage = () => {
   };
 
   return (
-    <AuthCardLayout
+    <AuthShell
       title="Set New Password"
       subtitle={`Choose a strong, secure new password for your ${BRAND.COMPANY_NAME} account.`}
     >
@@ -74,24 +78,23 @@ export const ResetPasswordPage = () => {
           description="Your password has been securely updated. You can now sign in with your new password."
           primaryLabel="Proceed to Login"
         />
+      ) : !token ? (
+        <div className="space-y-4">
+          <InlineAlert
+            variant="warning"
+            message="No reset token found in this link. Please use the complete reset link from your email, or request a new one."
+          />
+          <AuthBackLink />
+        </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
           <InlineAlert variant="error" message={error} />
 
-          {!token && (
-            <InlineAlert
-              variant="warning"
-              message="No reset token found in URL. Please use the link sent to your email."
-            />
-          )}
-
-          <Input
+          <PasswordInput
             label="New Password"
             name="password"
-            type="password"
-            variant="auth"
             autoComplete="new-password"
-            placeholder="At least 6 characters"
+            placeholder="At least 8 characters"
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
@@ -105,12 +108,15 @@ export const ResetPasswordPage = () => {
             error={fieldErrors.password}
             disabled={loading}
           />
+          <PasswordRequirements
+            password={password}
+            confirmPassword={confirmPassword}
+            showMatch
+          />
 
-          <Input
+          <PasswordInput
             label="Confirm New Password"
             name="confirmPassword"
-            type="password"
-            variant="auth"
             autoComplete="new-password"
             placeholder="Repeat new password"
             value={confirmPassword}
@@ -133,9 +139,9 @@ export const ResetPasswordPage = () => {
           <div className="pt-1">
             <Button
               type="submit"
-              disabled={loading || !token}
+              disabled={loading}
               loading={loading}
-              className="w-full h-10 rounded-lg text-sm font-medium"
+              className="w-full"
             >
               {loading ? "Updating Password..." : "Reset Password"}
             </Button>
@@ -144,7 +150,7 @@ export const ResetPasswordPage = () => {
           <AuthBackLink />
         </form>
       )}
-    </AuthCardLayout>
+    </AuthShell>
   );
 };
 

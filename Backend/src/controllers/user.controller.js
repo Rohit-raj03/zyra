@@ -17,6 +17,7 @@ import {
 } from "../utils/generateToken.js";
 import { hashRefreshToken } from "../services/auth.service.js";
 import { formatAuthResponse } from "../utils/authResponse.util.js";
+import { getPasswordStrengthError } from "../utils/passwordPolicy.util.js";
 
 const deriveStatus = (u) => {
   if (!u?.isActive) return "inactive";
@@ -384,21 +385,41 @@ export const changePassword = async (req, res) => {
       });
     }
 
-    if (newPassword.length < 6 || !newPassword.trim()) {
+    const passwordError = getPasswordStrengthError(newPassword);
+    if (passwordError) {
       return res.status(400).json({
         success: false,
-        message: "New password must be at least 6 characters long",
+        message: passwordError,
       });
     }
 
-    if (newPassword.length > 128) {
-      return res.status(400).json({
-        success: false,
-        message: "New password must not exceed 128 characters",
-      });
-    }
-
-    const user = await UserModel.findById(req.user._id);
+    const user = await UserModel.findById(req.user._id).select(
+      [
+        "password",
+        "tokenVersion",
+        "refreshToken",
+        "name",
+        "username",
+        "email",
+        "role",
+        "jobTitle",
+        "jobDescription",
+        "responsibility",
+        "department",
+        "avatar",
+        "phone",
+        "bio",
+        "location",
+        "timezone",
+        "twoFactorEnabled",
+        "isEmailVerified",
+        "passwordChangedAt",
+        "notificationPreferences",
+        "mutedConversations",
+        "lastActive",
+        "createdAt",
+      ].join(" ")
+    );
     if (!user) {
       return res.status(404).json({
         success: false,

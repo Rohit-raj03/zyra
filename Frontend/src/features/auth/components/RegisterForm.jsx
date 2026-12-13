@@ -1,7 +1,8 @@
 import React, { useState, useCallback } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { User, Mail, Lock } from "lucide-react";
-import { Input } from "../../../shared/components/ui/Input.jsx";
+import { FormField } from "../../../shared/components/ui/FormField.jsx";
+import { PasswordInput } from "../../../shared/components/ui/PasswordInput.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import {
@@ -9,9 +10,11 @@ import {
   parseAuthFormError,
 } from "../validation/auth.schema.js";
 import { ROUTES } from "../../../shared/constants/routes.js";
+import { env } from "../../../config/env.js";
 import { GoogleLoginButton } from "./GoogleLoginButton.jsx";
 import { AuthFormAlert } from "./AuthFormAlert.jsx";
 import { AuthDivider } from "./AuthCardLayout.jsx";
+import { PasswordRequirements } from "./PasswordRequirements.jsx";
 
 export const RegisterForm = () => {
   const [values, setValues] = useState({
@@ -74,12 +77,12 @@ export const RegisterForm = () => {
         setErrors(
           parseAuthFormError(
             err,
-            "Google registration failed. Please try again."
-          )
+            "Google registration failed. Please try again.",
+          ),
         );
       }
     },
-    [loading, loginWithGoogle, navigate]
+    [loading, loginWithGoogle, navigate],
   );
 
   const handleGoogleError = useCallback((err) => {
@@ -94,10 +97,9 @@ export const RegisterForm = () => {
       <AuthFormAlert message={errors.form} isPending={errors.isPending} />
 
       <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
-        <Input
+        <FormField
           label="Full Name"
           name="name"
-          variant="auth"
           autoComplete="name"
           placeholder="Alex Johnson"
           value={values.name}
@@ -106,11 +108,10 @@ export const RegisterForm = () => {
           error={errors.name}
           disabled={loading}
         />
-        <Input
+        <FormField
           label="Email Address"
           name="email"
           type="email"
-          variant="auth"
           autoComplete="email"
           placeholder="alex@cloudagentra.com"
           value={values.email}
@@ -119,13 +120,11 @@ export const RegisterForm = () => {
           error={errors.email}
           disabled={loading}
         />
-        <Input
+        <PasswordInput
           label="Password"
           name="password"
-          type="password"
-          variant="auth"
           autoComplete="new-password"
-          placeholder="••••••••"
+          placeholder="At least 8 characters"
           value={values.password}
           onChange={handleChange}
           icon={Lock}
@@ -133,28 +132,33 @@ export const RegisterForm = () => {
           error={errors.password}
           disabled={loading}
         />
+        <PasswordRequirements password={values.password} />
         <div className="pt-1">
           <Button
             type="submit"
             loading={loading}
             disabled={loading}
-            className="w-full h-10 rounded-lg text-sm font-medium"
+            className="w-full"
           >
             {loading ? "Creating account..." : "Create Account"}
           </Button>
         </div>
       </form>
 
-      <AuthDivider label="Or sign up with" />
+      {env.GOOGLE_CLIENT_ID && (
+        <>
+          <AuthDivider label="Or sign up with" />
 
-      <GoogleLoginButton
-        text="signup_with"
-        onSuccess={handleGoogleSuccess}
-        onError={handleGoogleError}
-        disabled={loading}
-      />
+          <GoogleLoginButton
+            text="signup_with"
+            onSuccess={handleGoogleSuccess}
+            onError={handleGoogleError}
+            disabled={loading}
+          />
+        </>
+      )}
 
-      <div className="text-center text-sm text-slate-500 pt-1">
+      <div className="text-center text-[13px] text-slate-500 pt-1">
         Already have an account?{" "}
         <Link
           to={ROUTES.LOGIN}

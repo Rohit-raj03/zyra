@@ -11,19 +11,20 @@ import {
   Briefcase,
 } from "lucide-react";
 import { invitationService } from "../../features/team/services/invitationService.js";
-import { Input } from "../../shared/components/ui/Input.jsx";
+import { FormField } from "../../shared/components/ui/FormField.jsx";
+import { PasswordInput } from "../../shared/components/ui/PasswordInput.jsx";
 import { Button } from "../../shared/components/ui/Button.jsx";
 import { showToast } from "../../shared/utils/toast.js";
 import { ROUTES } from "../../shared/constants/routes.js";
 import { GoogleLoginButton } from "../../features/auth/components/GoogleLoginButton.jsx";
-import {
-  AuthCardLayout,
-  AuthDivider,
-} from "../../features/auth/components/AuthCardLayout.jsx";
+import { AuthShell } from "../../shared/components/ui/AuthShell.jsx";
+import { AuthDivider } from "../../features/auth/components/AuthCardLayout.jsx";
+import { PasswordRequirements } from "../../features/auth/components/PasswordRequirements.jsx";
 import { loginSuccess } from "../../features/auth/store/authSlice.js";
 import { validatePasswordPair } from "../../features/auth/validation/auth.schema.js";
 import { broadcastAuthEvent } from "../../shared/api/sessionEvents.js";
 import { BRAND } from "../../shared/constants/branding.js";
+import { env } from "../../config/env.js";
 
 /**
  * Presentation Layer: AcceptInvitationPage
@@ -184,9 +185,9 @@ export const AcceptInvitationPage = () => {
   }, []);
 
   return (
-    <AuthCardLayout
-      title={BRAND.COMPANY_NAME}
-      subtitle={`Complete your onboarding & join your ${BRAND.PRODUCT_NAME} workspace`}
+    <AuthShell
+      title="Accept Invitation"
+      subtitle={`Complete your onboarding & join your ${BRAND.PRODUCT_NAME} workspace by ${BRAND.COMPANY_NAME}`}
       showSecurityNote={true}
     >
       {/* State 1: Verifying Token */}
@@ -263,21 +264,22 @@ export const AcceptInvitationPage = () => {
             </div>
           </div>
 
-          <div className="space-y-3 pt-1">
-            <GoogleLoginButton
-              text="continue_with"
-              disabled={submitting}
-              onSuccess={handleGoogleSuccess}
-              onError={handleGoogleError}
-            />
+          {env.GOOGLE_CLIENT_ID && (
+            <div className="space-y-3 pt-1">
+              <GoogleLoginButton
+                text="continue_with"
+                disabled={submitting}
+                onSuccess={handleGoogleSuccess}
+                onError={handleGoogleError}
+              />
 
-            <AuthDivider label="Or set a password" />
-          </div>
+              <AuthDivider label="Or set a password" />
+            </div>
+          )}
 
-          <Input
+          <FormField
             label="Full Name"
             name="name"
-            variant="auth"
             autoComplete="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -286,24 +288,21 @@ export const AcceptInvitationPage = () => {
             disabled={submitting}
           />
 
-          <Input
+          <FormField
             label="Email Address"
             type="email"
             name="email"
-            variant="auth"
             value={invitationData.email}
             icon={Mail}
             disabled
             containerClassName="opacity-80"
           />
 
-          <Input
+          <PasswordInput
             label="Create Password"
-            type="password"
             name="password"
-            variant="auth"
             autoComplete="new-password"
-            placeholder="At least 6 characters"
+            placeholder="At least 8 characters"
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
@@ -316,12 +315,15 @@ export const AcceptInvitationPage = () => {
             required
             disabled={submitting}
           />
+          <PasswordRequirements
+            password={password}
+            confirmPassword={confirmPassword}
+            showMatch
+          />
 
-          <Input
+          <PasswordInput
             label="Confirm Password"
-            type="password"
             name="confirmPassword"
-            variant="auth"
             autoComplete="new-password"
             placeholder="Repeat your password"
             value={confirmPassword}
@@ -347,7 +349,7 @@ export const AcceptInvitationPage = () => {
               loading={submitting}
               disabled={submitting}
               rightIcon={!submitting ? ArrowRight : undefined}
-              className="w-full h-10 rounded-lg text-sm font-semibold"
+              className="w-full font-semibold"
             >
               {submitting ? "Activating Account..." : "Accept Invitation & Join"}
             </Button>
@@ -364,7 +366,7 @@ export const AcceptInvitationPage = () => {
           </p>
         </form>
       )}
-    </AuthCardLayout>
+    </AuthShell>
   );
 };
 

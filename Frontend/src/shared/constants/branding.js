@@ -7,7 +7,7 @@
  */
 export const BRAND = Object.freeze({
   // Main Application (Product) Identity
-  PRODUCT_NAME: "Zyra",
+  PRODUCT_NAME: "ZYRA",
   PRODUCT_TAGLINE: "Project & Team Workspace",
   PRODUCT_DESCRIPTION:
     "ZYRA is a collaborative project management, task tracking, and team execution workspace by CloudAgentra.",

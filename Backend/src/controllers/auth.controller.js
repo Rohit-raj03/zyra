@@ -13,12 +13,11 @@ import { forgotPasswordTemplate } from "../templates/accountStatus.template.js";
 import { formatAuthResponse } from "../utils/authResponse.util.js";
 import { AppError, asyncHandler } from "../utils/appError.util.js";
 import { BRAND } from "../constants/branding.js";
+import { getPasswordStrengthError } from "../utils/passwordPolicy.util.js";
 
 const RESET_SUCCESS_MESSAGE =
   "If that email exists in our system, we've sent a password reset link.";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 6;
-const MAX_PASSWORD_LENGTH = 128;
 
 const deriveStatus = (u) => {
   if (!u?.isActive) return "inactive";
@@ -262,14 +261,33 @@ export const forgotPassword = asyncHandler(async (req, res) => {
 
   // Send password reset email with secure token using configured CLIENT_URL
   const resetUrl = `${config.CLIENT_URL}/reset-password?token=${resetToken}`;
-  await sendEmail({
+  const emailResult = await sendEmail({
     to: user.email,
     fromName: BRAND.COMPANY_NAME,
     subject: `Password Reset Request - ${BRAND.COMPANY_NAME}`,
     html: forgotPasswordTemplate({ name: user.name, resetUrl }),
-  }).catch((err) =>
-    console.error("Password reset email delivery error:", err.message)
-  );
+  });
+
+  // sendEmail resolves with a result object instead of throwing, so a silent
+  // delivery failure would previously leave the user waiting for an email that
+  // never arrives. Detect it explicitly, log it, and revoke the unusable token
+  // (the response stays generic to avoid leaking which emails are registered).
+  if (!emailResult?.success) {
+    console.error(
+      "Password reset email delivery failed:",
+      emailResult?.error || "unknown error"
+    );
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpires = undefined;
+    try {
+      await user.save({ validateBeforeSave: false });
+    } catch (cleanupErr) {
+      console.error(
+        "Failed to clear reset token after email failure:",
+        cleanupErr.message
+      );
+    }
+  }
 
   // Never return resetToken or resetUrl in HTTP response in any environment
   return res.status(200).json({
@@ -290,18 +308,9 @@ export const resetPassword = asyncHandler(async (req, res) => {
     throw new AppError("Reset token and new password are required", 400);
   }
 
-  if (newPassword.length < MIN_PASSWORD_LENGTH || !newPassword.trim()) {
-    throw new AppError(
-      `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`,
-      400
-    );
-  }
-
-  if (newPassword.length > MAX_PASSWORD_LENGTH) {
-    throw new AppError(
-      `Password must not exceed ${MAX_PASSWORD_LENGTH} characters`,
-      400
-    );
+  const passwordError = getPasswordStrengthError(newPassword);
+  if (passwordError) {
+    throw new AppError(passwordError, 400);
   }
 
   const hashedToken = crypto

@@ -104,11 +104,13 @@ export const GoogleLoginButton = ({
     };
   }, [text, hasClientId]);
 
-  const label = !hasClientId
-    ? "Google Sign-In is not configured"
-    : !isReady
-      ? "Loading Google Sign-In..."
-      : BUTTON_LABELS[text] || BUTTON_LABELS.continue_with;
+  // When Google OAuth is not configured, render nothing. A disabled
+  // "not configured" placeholder is a dead end and adds visual noise.
+  if (!hasClientId) return null;
+
+  const label = !isReady
+    ? "Loading Google Sign-In..."
+    : BUTTON_LABELS[text] || BUTTON_LABELS.continue_with;
 
   return (
     <div

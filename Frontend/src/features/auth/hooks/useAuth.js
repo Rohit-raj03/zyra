@@ -39,24 +39,29 @@ export function useAuth() {
       serviceCall,
       onSuccessAction,
       onSuccessToast,
-      onErrorToast,
       fallbackErrorMsg,
     }) => {
       try {
         dispatch(loginStart());
         const data = await serviceCall();
         dispatch(onSuccessAction(data));
-        if (data?.accessToken || data?.token) {
+
+        // Only celebrate a real authenticated session. Registrations that end
+        // in "pending approval" return no token and must not show a success
+        // toast implying the user is already signed in.
+        const hasToken = Boolean(data?.accessToken || data?.token);
+        if (hasToken) {
           broadcastAuthEvent("LOGIN", {
             userId: data?.user?.id || data?.user?._id || null,
           });
+          onSuccessToast?.();
         }
-        onSuccessToast();
         return data;
       } catch (err) {
-        const errMsg = err.message || fallbackErrorMsg;
+        const errMsg = err?.message || fallbackErrorMsg;
         dispatch(loginFailure(errMsg));
-        onErrorToast(err);
+        // Errors are rendered inline by each form; re-throw so callers can
+        // surface them without duplicating a toast notification.
         throw err;
       }
     },
@@ -69,7 +74,6 @@ export function useAuth() {
         serviceCall: () => authService.login(credentials),
         onSuccessAction: loginSuccess,
         onSuccessToast: showToast.auth.loginSuccess,
-        onErrorToast: showToast.auth.loginError,
         fallbackErrorMsg: "Login failed",
       }),
     [runAuthFlow]
@@ -81,7 +85,6 @@ export function useAuth() {
         serviceCall: () => authService.register(userData),
         onSuccessAction: registerSuccess,
         onSuccessToast: showToast.auth.registerSuccess,
-        onErrorToast: showToast.auth.registerError,
         fallbackErrorMsg: "Registration failed",
       }),
     [runAuthFlow]
@@ -93,7 +96,6 @@ export function useAuth() {
         serviceCall: () => authService.googleLogin(credential),
         onSuccessAction: loginSuccess,
         onSuccessToast: showToast.auth.loginSuccess,
-        onErrorToast: showToast.auth.loginError,
         fallbackErrorMsg: "Google sign in failed",
       }),
     [runAuthFlow]
@@ -106,13 +108,19 @@ export function useAuth() {
 
     activeCheckAuthPromise = (async () => {
       const activeToken = overrideToken || tokenRef.current;
+      // Guard against an indefinite loading state if the network stalls
+      // without ever returning a response.
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
       try {
         if (!activeToken) {
           const refreshed = await refreshAccessTokenSingleFlight();
           return refreshed?.user || null;
         }
 
-        const response = await authService.getCurrentUser();
+        const response = await authService.getCurrentUser({
+          signal: controller.signal,
+        });
         const freshUser = response?.user || response?.data?.user;
         if (freshUser) {
           dispatch(updateUserProfile(freshUser));
@@ -128,6 +136,7 @@ export function useAuth() {
         }
         return null;
       } finally {
+        clearTimeout(timeoutId);
         dispatch(setAuthChecked());
         activeCheckAuthPromise = null;
       }

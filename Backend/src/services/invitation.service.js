@@ -18,6 +18,7 @@ import config from "../config/config.js";
 import { generateAccessAndRefreshTokens } from "../utils/generateToken.js";
 import { hashRefreshToken } from "./auth.service.js";
 import { verifyGoogleToken } from "./google-auth.service.js";
+import { getPasswordStrengthError } from "../utils/passwordPolicy.util.js";
 import { escapeRegex } from "../utils/regex.util.js";
 
 const DEFAULT_EXPIRY_HOURS = 48;
@@ -231,7 +232,7 @@ export const createInvitation = async ({
 
   // Determine password (explicit or secure generated)
   const isGeneratedPassword =
-    !password || typeof password !== "string" || password.trim().length < 6;
+    !password || typeof password !== "string" || password.trim().length < 8;
   const finalPassword = isGeneratedPassword
     ? `${crypto.randomBytes(12).toString("hex")}A1!`
     : password.trim();
@@ -605,8 +606,9 @@ export const acceptInvitation = async ({
   if (credential) {
     googleUser = await verifyGoogleToken(credential);
   } else {
-    if (!password || typeof password !== "string" || password.length < 6) {
-      const error = new Error("Password must be at least 6 characters long");
+    const passwordError = getPasswordStrengthError(password);
+    if (passwordError) {
+      const error = new Error(passwordError);
       error.statusCode = 400;
       throw error;
     }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Mail, RefreshCw, Send } from "lucide-react";
-import { Input } from "../../../shared/components/ui/Input.jsx";
+import { FormField } from "../../../shared/components/ui/FormField.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
 import { InlineAlert } from "../../../shared/components/ui/InlineAlert.jsx";
 import { AuthSuccessState } from "./AuthSuccessState.jsx";
@@ -87,11 +87,8 @@ export const ForgotPasswordForm = () => {
         description={
           <>
             <p>
-              We've sent a password reset link to{" "}
-              <span className="font-semibold text-slate-800 break-all">
-                {email}
-              </span>
-              .
+              If an account exists for the email you entered, we've sent a
+              password reset link.
             </p>
             <p className="text-xs text-slate-400 mt-1">
               If you don't see the email within a couple of minutes, please check
@@ -115,7 +112,7 @@ export const ForgotPasswordForm = () => {
           {resendTimer > 0 ? (
             <p className="text-slate-500 font-medium">
               Resend available in{" "}
-              <span className="text-primary font-semibold">
+              <span className="text-primary font-semibold tabular-nums">
                 {resendTimer}s
               </span>
             </p>
@@ -158,14 +155,12 @@ export const ForgotPasswordForm = () => {
         />
       )}
 
-      <Input
+      <FormField
         id="forgot-email"
         name="email"
         type="email"
-        variant="auth"
         autoComplete="email"
         label="Email Address"
-        autoFocus
         disabled={status === "loading"}
         placeholder="alex@cloudagentra.com"
         value={email}
@@ -184,7 +179,7 @@ export const ForgotPasswordForm = () => {
           disabled={status === "loading"}
           loading={status === "loading"}
           leftIcon={Send}
-          className="w-full h-10 rounded-lg text-sm font-medium"
+          className="w-full"
         >
           {status === "loading" ? "Sending Reset Link..." : "Send Reset Link"}
         </Button>

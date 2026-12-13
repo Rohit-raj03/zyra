@@ -1,7 +1,8 @@
 import React, { useState, useCallback } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { Mail, Lock, User } from "lucide-react";
-import { Input } from "../../../shared/components/ui/Input.jsx";
+import { FormField } from "../../../shared/components/ui/FormField.jsx";
+import { PasswordInput } from "../../../shared/components/ui/PasswordInput.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 import {
@@ -9,6 +10,7 @@ import {
   parseAuthFormError,
 } from "../validation/auth.schema.js";
 import { ROUTES } from "../../../shared/constants/routes.js";
+import { env } from "../../../config/env.js";
 import { GoogleLoginButton } from "./GoogleLoginButton.jsx";
 import { AuthFormAlert } from "./AuthFormAlert.jsx";
 import { AuthDivider } from "./AuthCardLayout.jsx";
@@ -62,11 +64,11 @@ export const LoginForm = () => {
         navigate(ROUTES.DASHBOARD, { replace: true });
       } catch (err) {
         setErrors(
-          parseAuthFormError(err, "Google sign in failed. Please try again.")
+          parseAuthFormError(err, "Google sign in failed. Please try again."),
         );
       }
     },
-    [loading, loginWithGoogle, navigate]
+    [loading, loginWithGoogle, navigate],
   );
 
   const handleGoogleError = useCallback((err) => {
@@ -84,11 +86,10 @@ export const LoginForm = () => {
       <AuthFormAlert message={errors.form} isPending={errors.isPending} />
 
       <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
-        <Input
+        <FormField
           label="Email Address"
           name="email"
           type="email"
-          variant="auth"
           autoComplete="email"
           placeholder="alex@cloudagentra.com"
           value={values.email}
@@ -97,11 +98,9 @@ export const LoginForm = () => {
           error={errors.email}
           disabled={loading}
         />
-        <Input
+        <PasswordInput
           label="Password"
           name="password"
-          type="password"
-          variant="auth"
           autoComplete="current-password"
           placeholder="••••••••"
           value={values.password}
@@ -123,22 +122,26 @@ export const LoginForm = () => {
           type="submit"
           loading={loading}
           disabled={loading}
-          className="w-full h-10 rounded-lg text-sm font-medium"
+          className="w-full"
         >
           {loading ? "Signing in..." : "Sign In"}
         </Button>
       </form>
 
-      <AuthDivider label="Or" />
+      {env.GOOGLE_CLIENT_ID && (
+        <>
+          <AuthDivider label="Or" />
 
-      <GoogleLoginButton
-        text="continue_with"
-        onSuccess={handleGoogleSuccess}
-        onError={handleGoogleError}
-        disabled={loading}
-      />
+          <GoogleLoginButton
+            text="continue_with"
+            onSuccess={handleGoogleSuccess}
+            onError={handleGoogleError}
+            disabled={loading}
+          />
+        </>
+      )}
 
-      <div className="text-center text-sm text-slate-500 pt-1">
+      <div className="text-center text-[13px] text-slate-500 pt-1">
         Don't have an account?{" "}
         <Link
           to={ROUTES.REGISTER}

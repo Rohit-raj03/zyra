@@ -9,10 +9,9 @@ import {
 import { generateInvitationToken } from "../utils/invitationToken.js";
 import { verifyGoogleToken } from "./google-auth.service.js";
 import { AppError } from "../utils/appError.util.js";
+import { getPasswordStrengthError } from "../utils/passwordPolicy.util.js";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 6;
-const MAX_PASSWORD_LENGTH = 128;
 
 const normalizeName = (name) =>
   typeof name === "string" ? name.trim().replace(/\s+/g, " ") : "";
@@ -172,18 +171,9 @@ export const register = async ({ name, email, password, role, jobTitle }) => {
     throw new AppError("Please enter a valid email address", 400);
   }
 
-  if (password.length < MIN_PASSWORD_LENGTH || !password.trim()) {
-    throw new AppError(
-      `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`,
-      400
-    );
-  }
-
-  if (password.length > MAX_PASSWORD_LENGTH) {
-    throw new AppError(
-      `Password must not exceed ${MAX_PASSWORD_LENGTH} characters`,
-      400
-    );
+  const passwordError = getPasswordStrengthError(password);
+  if (passwordError) {
+    throw new AppError(passwordError, 400);
   }
 
   const existingUser = await UserModel.findOne({ email: cleanEmail });
