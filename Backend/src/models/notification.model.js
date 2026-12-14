@@ -6,7 +6,6 @@ const notificationSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
     sender: {
       type: mongoose.Schema.Types.ObjectId,
@@ -40,6 +39,14 @@ const notificationSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    readAt: {
+      type: Date,
+      default: null,
+    },
+    isDeleted: {
+      type: Boolean,
+      default: false,
+    },
     relatedProject: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Project",
@@ -64,7 +71,9 @@ notificationSchema.set("toJSON", {
   },
 });
 
+notificationSchema.index({ recipient: 1, isDeleted: 1, isRead: 1, createdAt: -1 });
 notificationSchema.index({ recipient: 1, isRead: 1, createdAt: -1 });
+notificationSchema.index({ recipient: 1, createdAt: -1 });
 
 const NotificationModel = mongoose.model("Notification", notificationSchema);
 

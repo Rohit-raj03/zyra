@@ -3,6 +3,7 @@ import NotificationModel from "../models/notification.model.js";
 import AuditLogModel from "../models/auditLog.model.js";
 import TaskModel from "../models/task.model.js";
 import CommentModel from "../models/comment.model.js";
+import { parsePagination } from "../utils/controller.util.js";
 
 /**
  * @desc    Get current user's notifications
@@ -11,20 +12,39 @@ import CommentModel from "../models/comment.model.js";
  */
 export const getNotifications = async (req, res) => {
   try {
-    const [notifications, unreadCount] = await Promise.all([
-      NotificationModel.find({
-        recipient: req.user._id,
-      })
+    const { pageNum, limitNum, skip } = parsePagination(req.query, 50);
+    const unreadOnly =
+      req.query?.unreadOnly === "true" || req.query?.panel === "true";
+
+    const baseQuery = {
+      recipient: req.user._id,
+      isDeleted: { $ne: true },
+    };
+    const listQuery = unreadOnly ? { ...baseQuery, isRead: false } : baseQuery;
+
+    const [rawNotifications, unreadCount, total] = await Promise.all([
+      NotificationModel.find(listQuery)
+        .select(
+          "_id recipient sender type title message link isRead readAt relatedProject relatedTask createdAt"
+        )
         .populate("sender", "name email avatar username")
         .populate("relatedProject", "name key color")
         .populate("relatedTask", "title status")
         .sort({ createdAt: -1 })
-        .limit(50),
+        .skip(skip)
+        .limit(limitNum)
+        .lean(),
       NotificationModel.countDocuments({
-        recipient: req.user._id,
+        ...baseQuery,
         isRead: false,
       }),
+      NotificationModel.countDocuments(listQuery),
     ]);
+
+    const notifications = (rawNotifications || []).map((n) => ({
+      ...n,
+      id: n.id || n._id,
+    }));
 
     return res.status(200).json({
       success: true,
@@ -32,6 +52,12 @@ export const getNotifications = async (req, res) => {
       unreadCount,
       notifications,
       data: notifications,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limitNum)),
+      },
     });
   } catch (error) {
     console.error("getNotifications error:", error.message);
@@ -50,35 +76,57 @@ export const getNotifications = async (req, res) => {
 export const getMemberPersonalizedLogs = async (req, res) => {
   try {
     const userId = req.user._id;
+    const { pageNum, limitNum, skip } = parsePagination(req.query, 50);
+    const fetchWindow = Math.min(100, skip + limitNum);
+    const notifLimit = Math.max(25, fetchWindow);
+    const taskLimit = Math.max(20, fetchWindow);
+    const commentLimit = Math.max(15, fetchWindow);
+    const auditLimit = Math.max(15, fetchWindow);
 
     const [notifications, recentTasks, recentComments, deletionLogs] =
       await Promise.all([
-        NotificationModel.find({ recipient: userId })
+        NotificationModel.find({
+          recipient: userId,
+          isDeleted: { $ne: true },
+        })
+          .select(
+            "_id type title message sender link isRead relatedProject relatedTask createdAt"
+          )
           .populate("sender", "name email avatar username")
           .populate("relatedProject", "name key color")
           .populate("relatedTask", "title status")
           .sort({ createdAt: -1 })
-          .limit(25),
+          .limit(notifLimit)
+          .lean(),
         TaskModel.find({
           $or: [{ creator: userId }, { assignees: userId }],
         })
+          .select("_id title status creator project projectName updatedAt createdAt")
           .populate("project", "name key color")
           .populate("creator", "name email avatar username")
           .sort({ updatedAt: -1 })
-          .limit(20),
+          .limit(taskLimit)
+          .lean(),
         CommentModel.find({ author: userId })
+          .select("_id content task project createdAt")
           .populate("task", "title status")
           .populate("project", "name key color")
           .sort({ createdAt: -1 })
-          .limit(15),
+          .limit(commentLimit)
+          .lean(),
         AuditLogModel.find({ deletedBy: userId })
+          .select(
+            "_id taskTitle projectName reason deletedByName deletedByEmail timestamp createdAt"
+          )
           .sort({ createdAt: -1 })
-          .limit(15),
+          .limit(auditLimit)
+          .lean(),
       ]);
 
     const logs = [];
 
     for (const n of notifications) {
+      const relatedTaskId = n.relatedTask?._id || n.relatedTask;
       logs.push({
         id: `notif-${n._id}`,
         source: "notification",
@@ -86,7 +134,7 @@ export const getMemberPersonalizedLogs = async (req, res) => {
         title: n.title,
         message: n.message,
         actor: n.sender || null,
-        link: n.link || (n.relatedTask?._id ? `/tasks/${n.relatedTask._id}` : ""),
+        link: n.link || (relatedTaskId ? `/tasks/${relatedTaskId}` : ""),
         projectName: n.relatedProject?.name || "",
         taskTitle: n.relatedTask?.title || "",
         isRead: Boolean(n.isRead),
@@ -164,13 +212,20 @@ export const getMemberPersonalizedLogs = async (req, res) => {
 
     logs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
-    const trimmedLogs = logs.slice(0, 50);
+    const total = logs.length;
+    const trimmedLogs = logs.slice(skip, skip + limitNum);
 
     return res.status(200).json({
       success: true,
       count: trimmedLogs.length,
       logs: trimmedLogs,
       data: trimmedLogs,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limitNum)),
+      },
     });
   } catch (error) {
     console.error("getMemberPersonalizedLogs error:", error.message);
@@ -198,8 +253,8 @@ export const markNotificationAsRead = async (req, res) => {
     }
 
     const notification = await NotificationModel.findOneAndUpdate(
-      { _id: id, recipient: req.user._id },
-      { $set: { isRead: true } },
+      { _id: id, recipient: req.user._id, isDeleted: { $ne: true } },
+      { $set: { isRead: true, readAt: new Date() } },
       { new: true }
     );
 
@@ -232,8 +287,8 @@ export const markNotificationAsRead = async (req, res) => {
 export const markAllNotificationsAsRead = async (req, res) => {
   try {
     await NotificationModel.updateMany(
-      { recipient: req.user._id, isRead: false },
-      { $set: { isRead: true } }
+      { recipient: req.user._id, isRead: false, isDeleted: { $ne: true } },
+      { $set: { isRead: true, readAt: new Date() } }
     );
 
     return res.status(200).json({
@@ -245,6 +300,56 @@ export const markAllNotificationsAsRead = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Server error marking all notifications as read",
+    });
+  }
+};
+
+/**
+ * @desc    Soft-delete / dismiss a notification so it never returns
+ * @route   DELETE /api/notifications/:id
+ * @access  Private
+ */
+export const dismissNotification = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid notification ID format",
+      });
+    }
+
+    const notification = await NotificationModel.findOneAndUpdate(
+      { _id: id, recipient: req.user._id, isDeleted: { $ne: true } },
+      { $set: { isDeleted: true } },
+      { new: true }
+    );
+
+    if (!notification) {
+      return res.status(404).json({
+        success: false,
+        message: "Notification not found",
+      });
+    }
+
+    const unreadCount = await NotificationModel.countDocuments({
+      recipient: req.user._id,
+      isDeleted: { $ne: true },
+      isRead: false,
+    });
+
+    return res.status(200).json({
+      success: true,
+      id,
+      unreadCount,
+      message: "Notification dismissed",
+    });
+  } catch (error) {
+    console.error("dismissNotification error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Server error dismissing notification",
     });
   }
 };
