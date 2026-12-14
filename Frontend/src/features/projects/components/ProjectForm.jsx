@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
-import { AlertCircle, Check, Tag, ChevronDown, Loader2, X } from "lucide-react";
+import { AlertCircle, Check, Tag, ChevronDown, X } from "lucide-react";
 import { ProjectMemberTagSelector } from "./ProjectMemberTagSelector.jsx";
 import { formatDateForInput } from "../../../shared/utils/formatDate.js";
+import { Button } from "../../../shared/components/ui/Button.jsx";
 
 const PROJECT_CATEGORIES = [
   "Web Application",
@@ -226,7 +227,7 @@ export const ProjectForm = ({
               setFormData((prev) => ({ ...prev, name: e.target.value }));
               if (errors.name) setErrors((prev) => ({ ...prev, name: null }));
             }}
-            className={`w-full px-3.5 py-2 rounded-xl border text-sm font-semibold transition-all ${
+            className={`w-full px-3.5 py-2 rounded-lg border text-sm font-semibold transition-all ${
               errors.name
                 ? "border-rose-400 bg-rose-50/20 focus:ring-2 focus:ring-rose-200"
                 : "border-slate-200 bg-white focus:ring-2 focus:ring-primary focus:border-transparent"
@@ -287,7 +288,7 @@ export const ProjectForm = ({
                         category: e.target.value,
                       }))
                     }
-                    className="w-full pl-9 pr-8 py-2 rounded-xl border border-indigo-300 text-xs font-semibold bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary shadow-2xs"
+                    className="w-full pl-9 pr-8 py-2 rounded-lg border border-indigo-300 text-xs font-semibold bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary shadow-2xs"
                     autoFocus
                   />
                   <button
@@ -324,7 +325,7 @@ export const ProjectForm = ({
                         setFormData((prev) => ({ ...prev, category: val }));
                       }
                     }}
-                    className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent shadow-2xs appearance-none cursor-pointer"
+                    className="w-full pl-9 pr-8 py-2 rounded-lg border border-slate-200 text-xs font-semibold bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent shadow-2xs appearance-none cursor-pointer"
                   >
                     {PROJECT_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -400,7 +401,7 @@ export const ProjectForm = ({
                 description: e.target.value,
               }))
             }
-            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder-slate-400 bg-white focus:outline-none focus:ring-2 focus:ring-primary shadow-2xs resize-none leading-relaxed"
+            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 placeholder-slate-400 bg-white focus:outline-none focus:ring-2 focus:ring-primary shadow-2xs resize-none leading-relaxed"
           />
         </div>
 
@@ -420,7 +421,7 @@ export const ProjectForm = ({
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, status: e.target.value }))
                 }
-                className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white text-slate-800 focus:ring-2 focus:ring-primary"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold bg-white text-slate-800 focus:ring-2 focus:ring-primary"
               >
                 <option value="PLANNING">Planning</option>
                 <option value="ACTIVE">Active</option>
@@ -447,7 +448,7 @@ export const ProjectForm = ({
                     priority: e.target.value,
                   }))
                 }
-                className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white text-slate-800 focus:ring-2 focus:ring-primary"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold bg-white text-slate-800 focus:ring-2 focus:ring-primary"
               >
                 <option value="LOW">Low</option>
                 <option value="MEDIUM">Medium</option>
@@ -474,7 +475,7 @@ export const ProjectForm = ({
                     startDate: e.target.value,
                   }))
                 }
-                className="w-full px-2 py-1.5 rounded-xl border border-slate-200 text-xs bg-white text-slate-800 focus:ring-2 focus:ring-primary"
+                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 focus:ring-2 focus:ring-primary"
               />
             </div>
 
@@ -496,7 +497,7 @@ export const ProjectForm = ({
                   if (errors.dueDate)
                     setErrors((prev) => ({ ...prev, dueDate: null }));
                 }}
-                className={`w-full px-2 py-1.5 rounded-xl border text-xs bg-white text-slate-800 focus:ring-2 ${
+                className={`w-full px-2 py-1.5 rounded-lg border text-xs bg-white text-slate-800 focus:ring-2 ${
                   errors.dueDate
                     ? "border-rose-400 focus:ring-rose-200"
                     : "border-slate-200 focus:ring-primary"
@@ -530,28 +531,24 @@ export const ProjectForm = ({
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-white hover:border-slate-300 transition-all disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-white hover:border-slate-300 transition-all disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>
         )}
-        <button
+        <Button
           type="submit"
-          disabled={submitting}
-          className="px-6 py-2 rounded-xl bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-sm shadow-indigo-200 transition-all flex items-center gap-2 disabled:opacity-60 cursor-pointer"
+          variant="primary"
+          size="md"
+          loading={submitting}
+          leftIcon={Check}
         >
-          {submitting ? (
-            <>
-              <Loader2 size={14} className="animate-spin" />
-              <span>Saving Project...</span>
-            </>
-          ) : (
-            <>
-              <Check size={14} strokeWidth={2.5} />
-              <span>{isEdit ? "Update Project" : "Create Project"}</span>
-            </>
-          )}
-        </button>
+          {submitting
+            ? "Saving Project..."
+            : isEdit
+              ? "Update Project"
+              : "Create Project"}
+        </Button>
       </div>
     </form>
   );

@@ -351,7 +351,7 @@ export const MemberSelector = ({
               }}
               onFocus={() => setIsSearchOpen(true)}
               placeholder={placeholder}
-              className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 text-xs bg-white placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary shadow-2xs"
+              className="w-full pl-9 pr-8 py-2 rounded-lg border border-slate-200 text-xs bg-white placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary shadow-2xs"
             />
             {searchQuery && (
               <button

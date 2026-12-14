@@ -100,7 +100,7 @@ export function Pagination({
         onClick={handlePrev}
         disabled={safeCurrentPage <= 1}
         aria-label="Previous page"
-        className="rounded-md font-semibold disabled:cursor-not-allowed enabled:hover:bg-primary-light enabled:hover:text-primary-hover enabled:hover:border-primary-subtle dark:enabled:hover:bg-primary/15 dark:enabled:hover:text-[#93c5fd] dark:enabled:hover:border-primary/40"
+        className="rounded-lg font-semibold disabled:cursor-not-allowed enabled:hover:bg-primary-light enabled:hover:text-primary-hover enabled:hover:border-primary-subtle dark:enabled:hover:bg-primary/15 dark:enabled:hover:text-[#93c5fd] dark:enabled:hover:border-primary/40"
       >
         <span className="hidden sm:inline">Previous</span>
       </Button>
@@ -152,7 +152,7 @@ export function Pagination({
         onClick={handleNext}
         disabled={safeCurrentPage >= totalPages}
         aria-label="Next page"
-        className="rounded-md font-semibold disabled:cursor-not-allowed enabled:hover:bg-primary-light enabled:hover:text-primary-hover enabled:hover:border-primary-subtle dark:enabled:hover:bg-primary/15 dark:enabled:hover:text-[#93c5fd] dark:enabled:hover:border-primary/40"
+        className="rounded-lg font-semibold disabled:cursor-not-allowed enabled:hover:bg-primary-light enabled:hover:text-primary-hover enabled:hover:border-primary-subtle dark:enabled:hover:bg-primary/15 dark:enabled:hover:text-[#93c5fd] dark:enabled:hover:border-primary/40"
       >
         <span className="hidden sm:inline">Next</span>
       </Button>

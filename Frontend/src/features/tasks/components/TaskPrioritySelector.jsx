@@ -60,7 +60,7 @@ export const TaskPrioritySelector = ({ value, onChange }) => {
               type="button"
               key={p.value}
               onClick={() => onChange(p.value)}
-              className={`flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-2 rounded-xl text-xs font-semibold border transition-all min-w-0 ${
+              className={`flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-2 rounded-lg text-xs font-semibold border transition-all min-w-0 ${
                 isSelected ? p.activeBg : p.idleBg
               }`}
             >

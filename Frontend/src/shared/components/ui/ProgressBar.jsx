@@ -7,7 +7,7 @@ import React from 'react';
  */
 export const ProgressBar = ({
   progress = 0,
-  color = 'indigo',
+  color = 'primary',
   height = 'h-2',
   className = '',
   showLabel = false,
@@ -31,9 +31,9 @@ export const ProgressBar = ({
           <span>{safeProgress}%</span>
         </div>
       )}
-      <div className={`w-full bg-slate-100 rounded-full overflow-hidden ${height}`}>
+      <div className={`w-full bg-surface-subtle rounded-full overflow-hidden ${height}`}>
         <div
-          className={`${colors[color] || colors.indigo} ${height} rounded-full transition-all duration-500`}
+          className={`${colors[color] || colors.primary} ${height} rounded-full transition-all duration-500`}
           style={{ width: `${safeProgress}%` }}
         />
       </div>

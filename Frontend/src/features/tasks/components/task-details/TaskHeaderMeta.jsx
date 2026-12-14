@@ -74,14 +74,13 @@ export const TaskHeaderMeta = ({
             {canDelete && (
               <Button
                 type="button"
-                variant="ghost"
+                variant="danger"
                 size="sm"
+                leftIcon={Trash2}
                 onClick={onOpenDeleteModal}
-                className="!px-3 !py-1.5 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 border border-rose-100/70 shadow-2xs"
                 title="Delete task with mandatory reason"
               >
-                <Trash2 size={13} className="mr-1.5" />
-                <span>Delete</span>
+                Delete
               </Button>
             )}
           </div>

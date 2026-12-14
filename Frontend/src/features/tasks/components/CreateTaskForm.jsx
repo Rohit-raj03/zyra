@@ -13,7 +13,6 @@ import {
   List,
   Link as LinkIcon,
   MessageSquare,
-  Loader2,
 } from "lucide-react";
 import {
   TASK_STATUS,
@@ -351,7 +350,7 @@ export const CreateTaskForm = ({
                 setFormData({ ...formData, title: e.target.value });
                 if (errors.title) setErrors({ ...errors, title: null });
               }}
-              className={`w-full px-4 py-3 rounded-2xl border text-sm font-medium transition-all ${
+              className={`w-full px-4 py-3 rounded-lg border text-sm font-medium transition-all ${
                 errors.title
                   ? "border-rose-400 focus:ring-2 focus:ring-rose-200 bg-rose-50/20 text-rose-900"
                   : "border-slate-200 focus:ring-2 focus:ring-primary focus:border-transparent bg-white text-slate-900"
@@ -524,7 +523,7 @@ export const CreateTaskForm = ({
                     : prev.assignees,
                 }));
               }}
-              className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold shadow-xs ${
+              className={`w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-xs font-semibold shadow-xs ${
                 !canReassignProject
                   ? "bg-slate-100 text-slate-500 cursor-not-allowed"
                   : "bg-white text-slate-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary"
@@ -649,7 +648,7 @@ export const CreateTaskForm = ({
                   onChange={(e) =>
                     setFormData({ ...formData, startDate: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
@@ -668,7 +667,7 @@ export const CreateTaskForm = ({
                     setFormData({ ...formData, dueDate: e.target.value });
                     if (errors.dueDate) setErrors({ ...errors, dueDate: null });
                   }}
-                  className={`w-full px-3 py-2 rounded-xl border text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 ${
+                  className={`w-full px-3 py-2 rounded-lg border text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 ${
                     errors.dueDate
                       ? "border-rose-400 focus:ring-rose-200"
                       : "border-slate-200 focus:ring-primary"
@@ -708,7 +707,7 @@ export const CreateTaskForm = ({
               onChange={(e) =>
                 setFormData({ ...formData, estimatedTime: e.target.value })
               }
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
             />
 
             {/* Quick Estimation Pills */}
@@ -759,7 +758,7 @@ export const CreateTaskForm = ({
           variant="secondary"
           onClick={handleCancel}
           disabled={submitting}
-          className="w-full sm:w-auto px-6! py-2.5! rounded-2xl text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-800 border-slate-200"
+          className="w-full sm:w-auto px-6! py-2.5! rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-800 border-slate-200"
         >
           Cancel
         </Button>
@@ -768,20 +767,18 @@ export const CreateTaskForm = ({
       <Button
         type="submit"
         variant="primary"
-        disabled={submitting}
-        className="w-full sm:w-auto px-8! py-2.5! rounded-2xl text-xs font-bold shadow-md shadow-indigo-200 flex items-center justify-center gap-2"
+        size="md"
+        loading={submitting}
+        leftIcon={Check}
+        className="w-full sm:w-auto"
       >
-        {submitting ? (
-          <>
-            <Loader2 size={15} className="animate-spin mr-1" />
-            <span>{isEditMode ? "Updating Task..." : "Creating Task..."}</span>
-          </>
-        ) : (
-          <>
-            <Check size={15} strokeWidth={2.5} className="mr-1" />
-            <span>{isEditMode ? "Update Task" : "Create Task"}</span>
-          </>
-        )}
+        {submitting
+          ? isEditMode
+            ? "Updating Task..."
+            : "Creating Task..."
+          : isEditMode
+            ? "Update Task"
+            : "Create Task"}
       </Button>
     </>
   );

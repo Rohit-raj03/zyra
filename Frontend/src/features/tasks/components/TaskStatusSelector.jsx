@@ -58,7 +58,7 @@ export const TaskStatusSelector = ({ value, onChange }) => {
               type="button"
               key={s.value}
               onClick={() => onChange(s.value)}
-              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
+              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-all ${
                 isSelected ? s.activeClass : s.idleClass
               }`}
             >

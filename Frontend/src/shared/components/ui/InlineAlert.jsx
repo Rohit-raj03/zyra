@@ -57,7 +57,7 @@ export const InlineAlert = ({
       className={`p-3 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 transition-all text-left ${config.container} ${className}`}
     >
       <div className="flex items-start gap-2.5 min-w-0 flex-1">
-        <Icon size={16} className={`shrink-0 mt-0.5 ${config.iconClass}`} />
+        <Icon size={16} aria-hidden="true" className={`shrink-0 mt-0.5 ${config.iconClass}`} />
         <div className="leading-snug flex-1 min-w-0">
           {typeof content === "string" ? <p>{content}</p> : content}
         </div>

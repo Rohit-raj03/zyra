@@ -61,7 +61,7 @@ export const Input = ({
   const variantClasses =
     variant === "auth"
       ? "h-10 py-0 rounded-lg shadow-[inset_0_1.5px_2px_rgba(15,23,42,0.05)]"
-      : "py-2.5 rounded-xl";
+      : "py-2.5 rounded-lg";
 
   return (
     <div className={`w-full space-y-1.5 ${containerClassName}`}>
@@ -101,7 +101,7 @@ export const Input = ({
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? "Hide password" : "Show password"}
-            className="absolute right-3 text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 rounded-md transition-colors p-1 flex items-center justify-center cursor-pointer z-10"
+            className="absolute right-3 text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 rounded-lg transition-colors p-1 flex items-center justify-center cursor-pointer z-10"
           >
             {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>

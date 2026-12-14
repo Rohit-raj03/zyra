@@ -14,7 +14,9 @@ const STATUS_VARIANTS = {
   ACTIVE: "success",
   IN_PROGRESS: "primary",
   PLANNING: "warning",
+  ON_HOLD: "warning",
   COMPLETED: "default",
+  ARCHIVED: "default",
 };
 
 const PRIORITY_VARIANTS = {
@@ -42,6 +44,10 @@ export const ProjectCard = ({ project, onClick }) => {
 
   const members = project.members || [];
   const progress = project.progress || 0;
+  const accentColor =
+    project.color && project.color.toUpperCase() !== "#4361EE"
+      ? project.color
+      : "#3f96fd";
 
   return (
     <div
@@ -54,23 +60,23 @@ export const ProjectCard = ({ project, onClick }) => {
           handleClick();
         }
       }}
-      className="p-6 bg-white rounded-3xl border border-slate-100/90 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-50/50 transition-all cursor-pointer group flex flex-col justify-between"
+      className="p-5 bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) hover:border-primary/40 hover:shadow-(--shadow-card-hover) transition-all duration-150 ease-out cursor-pointer group flex flex-col justify-between focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
     >
       <div>
         {/* Header badges & icon */}
-        <div className="flex items-center justify-between gap-2 mb-3.5">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-start justify-between gap-2 mb-3.5">
+          <div className="flex items-center gap-3 min-w-0">
             <div
-              className="w-10 h-10 rounded-2xl flex items-center justify-center text-white shadow-xs"
-              style={{ backgroundColor: project.color || "#4361EE" }}
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-xs shrink-0 transition-transform duration-150 ease-out group-hover:scale-105"
+              style={{ backgroundColor: accentColor }}
             >
-              <FolderKanban size={20} />
+              <FolderKanban size={19} />
             </div>
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="min-w-0">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">
                 {project.category || "General Project"}
               </span>
-              <div className="flex items-center gap-1.5 mt-0.5">
+              <div className="flex items-center flex-wrap gap-1.5 mt-1">
                 <Badge variant={STATUS_VARIANTS[project.status] || "default"}>
                   {project.status?.replace("_", " ")}
                 </Badge>
@@ -87,12 +93,12 @@ export const ProjectCard = ({ project, onClick }) => {
 
           <ChevronRight
             size={18}
-            className="text-slate-300 group-hover:text-primary group-hover:translate-x-1 transition-all"
+            className="text-slate-300 group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0 mt-1"
           />
         </div>
 
         {/* Title & Description */}
-        <h3 className="text-base font-bold text-slate-800 group-hover:text-primary transition-colors line-clamp-1">
+        <h3 className="text-base font-bold text-slate-900 group-hover:text-primary transition-colors line-clamp-1">
           {project.name}
         </h3>
         <p className="text-xs text-slate-500 mt-1.5 line-clamp-2 leading-relaxed">
@@ -105,17 +111,17 @@ export const ProjectCard = ({ project, onClick }) => {
             <span className="font-semibold text-slate-500">
               Connected Tasks
             </span>
-            <span className="font-bold text-slate-700">
+            <span className="font-bold text-slate-700 tabular-nums">
               {project.completedTasksCount || 0}/{project.tasksCount || 0}{" "}
               <span className="text-primary">({progress}%)</span>
             </span>
           </div>
-          <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+          <div className="w-full bg-surface-subtle rounded-full h-1.5 overflow-hidden">
             <div
-              className="h-2 rounded-full transition-all duration-300"
+              className="h-1.5 rounded-full transition-all duration-300"
               style={{
                 width: `${progress}%`,
-                backgroundColor: project.color || "#4361EE",
+                backgroundColor: accentColor,
               }}
             />
           </div>
@@ -123,7 +129,7 @@ export const ProjectCard = ({ project, onClick }) => {
       </div>
 
       {/* Footer: Tagged Members & Due Date */}
-      <div className="mt-5 pt-4 border-t border-slate-100/90 flex items-center justify-between text-xs">
+      <div className="mt-5 pt-3.5 border-t border-border-subtle flex items-center justify-between text-xs">
         {/* Tagged Members Avatar Stack */}
         <div className="flex items-center gap-2">
           {members.length > 0 ? (

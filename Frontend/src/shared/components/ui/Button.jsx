@@ -32,17 +32,38 @@ export const Button = forwardRef(function Button(
   const custom = className || "";
   const isDisabled = disabled || loading;
 
-  // Detect if caller provided custom overrides in className
-  const hasCustomRadius = /\brounded(?:-[^\s[\]]+|-\[[^\]]+\])?\b/.test(custom);
-  const hasCustomPadding = /\b(?:p|px|py|ps|pe|pt|pr|pb|pl)-[^\s]+\b/.test(
-    custom,
+  // Detect if caller provided non-variant-prefixed custom overrides in className
+  const customTokens = custom
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((token) => token.replace(/^!|!$/g, ""));
+
+  const hasCustomRadius = customTokens.some((token) =>
+    /^rounded(?:-[^\s[\]]+|-\[[^\]]+\])?$/.test(token),
   );
-  const hasCustomTextSize = /\btext-(?:xs|sm|base|lg|xl|2xl)\b/.test(custom);
-  const hasCustomFontWeight =
-    /\bfont-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)\b/.test(
-      custom,
-    );
-  const bgTokens = custom.match(/\bbg-[^\s]+\b/g) || [];
+  const hasCustomPadding = customTokens.some((token) =>
+    /^(?:p|px|py|ps|pe|pt|pr|pb|pl)-(?:[^\s[\]]+|\[[^\]]+\])$/.test(token),
+  );
+  const hasCustomHeight = customTokens.some((token) =>
+    /^h-(?:\d+(?:\.\d+|\/\d+)?|px|auto|full|screen|[dsl]vh|fit|min|max|\[[^\]]+\])$/.test(
+      token,
+    ),
+  );
+  const hasCustomWidth = customTokens.some((token) =>
+    /^w-(?:\d+(?:\.\d+|\/\d+)?|px|auto|full|screen|[dsl]vw|fit|min|max|\[[^\]]+\])$/.test(
+      token,
+    ),
+  );
+  const hasCustomTextSize = customTokens.some((token) =>
+    /^text-(?:xs|sm|base|lg|xl|[2-9]xl|\[\d[^\]]*\])$/.test(token),
+  );
+  const hasCustomFontWeight = customTokens.some((token) =>
+    /^font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)$/.test(
+      token,
+    ),
+  );
+  const bgTokens = customTokens.filter((token) => /^bg-[^\s]+$/.test(token));
   const hasNonPrimaryCustomBg = bgTokens.some(
     (token) => token !== "bg-primary" && !token.startsWith("bg-primary-"),
   );
@@ -86,22 +107,36 @@ export const Button = forwardRef(function Button(
   const sizes = {
     sm: [
       "gap-1.5",
-      !hasCustomPadding && "px-3 py-1.5",
+      !hasCustomHeight && !hasCustomPadding && "h-8",
+      !hasCustomPadding && "px-3",
+      !hasCustomRadius && "rounded-lg",
       !hasCustomTextSize && "text-xs",
     ]
       .filter(Boolean)
       .join(" "),
     md: [
       "gap-2",
-      !hasCustomPadding && "px-4 py-2",
+      !hasCustomHeight && !hasCustomPadding && "h-10",
+      !hasCustomPadding && "px-4",
+      !hasCustomRadius && "rounded-lg",
       !hasCustomTextSize && "text-sm",
     ]
       .filter(Boolean)
       .join(" "),
     lg: [
       "gap-2",
-      !hasCustomPadding && "px-5 py-2.5",
+      !hasCustomHeight && !hasCustomPadding && "h-11",
+      !hasCustomPadding && "px-5",
+      !hasCustomRadius && "rounded-lg",
       !hasCustomTextSize && "text-base",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    icon: [
+      !hasCustomWidth && "w-9",
+      !hasCustomHeight && "h-9",
+      !hasCustomPadding && "p-0",
+      !hasCustomRadius && "rounded-lg",
     ]
       .filter(Boolean)
       .join(" "),
@@ -119,6 +154,7 @@ export const Button = forwardRef(function Button(
       ref={ref}
       type={type}
       disabled={isDisabled}
+      aria-busy={loading || undefined}
       onClick={onClick}
       className={finalClassName}
       {...props}

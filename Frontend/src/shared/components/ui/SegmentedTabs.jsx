@@ -18,17 +18,25 @@ export const SegmentedTabs = ({
   );
 
   const containerLayout = fullWidthGrid
-    ? "inline-grid grid-cols-3 items-center"
+    ? "inline-grid items-center gap-1"
     : "inline-flex flex-wrap items-center gap-1";
 
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
+      style={
+        fullWidthGrid && normalizedTabs.length > 0
+          ? {
+              gridTemplateColumns: `repeat(${normalizedTabs.length}, minmax(0, 1fr))`,
+            }
+          : undefined
+      }
       className={`${containerLayout} rounded-xl bg-surface-subtle p-1 border border-border-default ${className}`}
     >
       {normalizedTabs.map((tab) => {
         const isActive = activeTab === tab.id;
+        const TabIcon = tab.icon;
         return (
           <button
             key={tab.id}
@@ -42,6 +50,7 @@ export const SegmentedTabs = ({
                 : "border-transparent bg-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
             }`}
           >
+            {TabIcon && <TabIcon size={13} aria-hidden="true" />}
             <span>{tab.label}</span>
           </button>
         );

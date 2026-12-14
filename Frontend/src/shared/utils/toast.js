@@ -1,10 +1,4 @@
-import toast from 'react-hot-toast';
-import { isDoNotDisturb } from './presence.js';
-
-const runIfAllowed = (fn) => {
-  if (isDoNotDisturb()) return undefined;
-  return fn();
-};
+import { getToastBridge } from '../context/ToastContext.jsx';
 
 /**
  * Extracts a human-friendly error message from any error shape.
@@ -22,92 +16,120 @@ export const extractErrorMessage = (err, fallback = 'Something went wrong.') => 
   return fallback;
 };
 
+const callBridge = (method, ...args) => {
+  const bridge = getToastBridge();
+  if (!bridge || typeof bridge[method] !== 'function') return undefined;
+  return bridge[method](...args);
+};
+
 /**
  * ZYRA Unified Toast Notification Utility
- * Follows minimal & modern SaaS design principles.
+ * Bridges imperative toast calls directly to the global ToastProvider.
  */
 export const showToast = {
   // Generic primitives
-  success: (message) => runIfAllowed(() => toast.success(message)),
-  error: (err, fallback = 'Something went wrong.') => {
-    return runIfAllowed(() => toast.error(extractErrorMessage(err, fallback)));
+  success: (message, options) => callBridge('success', message, options),
+  error: (err, fallback = 'Something went wrong.', options) => {
+    return callBridge('failed', extractErrorMessage(err, fallback), options);
   },
-  loading: (message) => runIfAllowed(() => toast.loading(message)),
-  dismiss: (id) => toast.dismiss(id),
+  loading: (message, options) => callBridge('pending', message, options),
+  dismiss: (id) => callBridge('dismiss', id),
 
   // Promise toast with loading -> success / error transitions
   promise: (promise, messages = {}) => {
-    if (isDoNotDisturb()) return promise;
-    return toast.promise(promise, {
-      loading: messages.loading || 'Loading...',
-      success: messages.success || 'Success!',
-      error: (err) => extractErrorMessage(err, messages.error || 'Something went wrong.'),
-    });
+    const id = callBridge('pending', messages.loading || 'Loading...');
+    if (!promise || typeof promise.then !== 'function') return promise;
+
+    return promise.then(
+      (result) => {
+        if (id) {
+          callBridge('update', id, {
+            variant: 'success',
+            message: messages.success || 'Success!',
+          });
+        }
+        return result;
+      },
+      (err) => {
+        if (id) {
+          callBridge('update', id, {
+            variant: 'failed',
+            message: extractErrorMessage(err, messages.error || 'Something went wrong.'),
+          });
+        }
+        throw err;
+      }
+    );
   },
 
   // Authentication Notifications
   auth: {
-    loginSuccess: () => runIfAllowed(() => toast.success('Welcome back!')),
+    loginSuccess: () => callBridge('success', 'Welcome back!'),
     loginError: (err) => {
       const msg = extractErrorMessage(err, 'Invalid email or password.');
-      return runIfAllowed(() => toast.error(msg === 'Login failed' ? 'Invalid email or password.' : msg));
+      return callBridge('failed', msg === 'Login failed' ? 'Invalid email or password.' : msg);
     },
-    registerSuccess: () => runIfAllowed(() => toast.success('Account created successfully.')),
-    registerError: (err) => runIfAllowed(() => toast.error(extractErrorMessage(err, 'Something went wrong.'))),
-    logoutSuccess: () => runIfAllowed(() => toast.success('Logged out successfully.')),
+    registerSuccess: () => callBridge('success', 'Account created successfully.'),
+    registerError: (err) => callBridge('failed', extractErrorMessage(err, 'Something went wrong.')),
+    logoutSuccess: () => callBridge('success', 'Logged out successfully.'),
   },
 
   // Task Notifications
   tasks: {
-    created: () => runIfAllowed(() => toast.success('Task created.')),
-    updated: () => runIfAllowed(() => toast.success('Task updated.')),
-    deleted: () => runIfAllowed(() => toast.success('Task deleted.')),
-    deleteFailed: (err) => runIfAllowed(() => toast.error(extractErrorMessage(err, 'Failed to delete task.'))),
-    error: (err) => runIfAllowed(() => toast.error(extractErrorMessage(err, 'Something went wrong.'))),
+    created: () => callBridge('success', 'Task created.'),
+    updated: () => callBridge('success', 'Task updated.'),
+    deleted: () => callBridge('success', 'Task deleted.'),
+    deleteFailed: (err) => callBridge('failed', extractErrorMessage(err, 'Failed to delete task.')),
+    error: (err) => callBridge('failed', extractErrorMessage(err, 'Something went wrong.')),
   },
 
   // Attachment Notifications
   attachments: {
     uploadStarted: (count = 1) =>
-      runIfAllowed(() =>
-        toast.loading(`Uploading ${count} attachment${count > 1 ? 's' : ''}...`, {
-          id: 'upload-attachment-toast',
-        })
-      ),
+      callBridge('pending', `Uploading ${count} attachment${count > 1 ? 's' : ''}...`, {
+        id: 'upload-attachment-toast',
+      }),
     uploadCompleted: (count = 1) => {
-      toast.dismiss('upload-attachment-toast');
-      return runIfAllowed(() =>
-        toast.success(
-          `${count} attachment${count > 1 ? 's' : ''} uploaded.`
-        )
-      );
+      const msg = `${count} attachment${count > 1 ? 's' : ''} uploaded.`;
+      return callBridge('update', 'upload-attachment-toast', {
+        variant: 'success',
+        message: msg,
+      });
     },
     uploadFailed: (err) => {
-      toast.dismiss('upload-attachment-toast');
-      return runIfAllowed(() =>
-        toast.error(
-          extractErrorMessage(err, 'Failed to upload attachment.')
-        )
-      );
+      return callBridge('update', 'upload-attachment-toast', {
+        variant: 'failed',
+        message: extractErrorMessage(err, 'Failed to upload attachment.'),
+      });
     },
-    removed: () => runIfAllowed(() => toast.success('Attachment removed.')),
+    removed: () => callBridge('success', 'Attachment removed.'),
     removeFailed: (err) =>
-      runIfAllowed(() => toast.error(extractErrorMessage(err, 'Failed to remove attachment.'))),
+      callBridge('failed', extractErrorMessage(err, 'Failed to remove attachment.')),
   },
 
   // Project Notifications
   projects: {
-    created: () => runIfAllowed(() => toast.success('Project created.')),
-    updated: () => runIfAllowed(() => toast.success('Project updated.')),
-    deleted: () => runIfAllowed(() => toast.success('Project deleted.')),
-    deleteFailed: (err) => runIfAllowed(() => toast.error(extractErrorMessage(err, 'Failed to delete project.'))),
-    error: (err) => runIfAllowed(() => toast.error(extractErrorMessage(err, 'Something went wrong.'))),
+    created: () => callBridge('success', 'Project created.'),
+    updated: () => callBridge('success', 'Project updated.'),
+    deleted: () => callBridge('success', 'Project deleted.'),
+    deleteFailed: (err) => callBridge('failed', extractErrorMessage(err, 'Failed to delete project.')),
+    error: (err) => callBridge('failed', extractErrorMessage(err, 'Something went wrong.')),
   },
 
   // Server error fallback
-  serverError: (err) => runIfAllowed(() => toast.error(extractErrorMessage(err, 'Something went wrong.'))),
+  serverError: (err) => callBridge('failed', extractErrorMessage(err, 'Something went wrong.')),
 };
 
-export { toast };
-export default showToast;
+export const toast = {
+  success: (message, options) => callBridge('success', message, options),
+  error: (message, options) => callBridge('failed', message, options),
+  failed: (message, options) => callBridge('failed', message, options),
+  pending: (message, options) => callBridge('pending', message, options),
+  loading: (message, options) => callBridge('pending', message, options),
+  warning: (message, options) => callBridge('warning', message, options),
+  retry: (message, options) => callBridge('retry', message, options),
+  update: (id, updates) => callBridge('update', id, updates),
+  dismiss: (id) => callBridge('dismiss', id),
+};
 
+export default showToast;

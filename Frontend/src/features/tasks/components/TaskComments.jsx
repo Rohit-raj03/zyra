@@ -136,7 +136,7 @@ export const TaskComments = ({ taskId, projectMembers = [] }) => {
               type="button"
               onClick={handleClearAll}
               disabled={isClearing}
-              className="text-[11px] text-rose-500 hover:text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-xl flex items-center gap-1.5 transition-colors font-semibold cursor-pointer disabled:opacity-50 border border-rose-100"
+              className="text-[11px] text-rose-500 hover:text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors font-semibold cursor-pointer disabled:opacity-50 border border-rose-100"
               title="Delete all comments in this discussion"
             >
               {isClearing ? (
@@ -263,7 +263,7 @@ export const TaskComments = ({ taskId, projectMembers = [] }) => {
               <button
                 type="submit"
                 disabled={!commentText.trim() || isSubmitting}
-                className="px-4 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all disabled:opacity-40 shadow-xs flex items-center gap-1.5 shrink-0 self-end cursor-pointer"
+                className="px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all disabled:opacity-40 shadow-xs flex items-center gap-1.5 shrink-0 self-end cursor-pointer"
               >
                 {isSubmitting ? (
                   <Loader2 size={14} className="animate-spin" />

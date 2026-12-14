@@ -2,9 +2,9 @@ import { apiClient } from "../../../shared/api/apiClient.js";
 import { sanitizeSubtasks } from "../utils/taskHelpers.js";
 
 export const taskService = {
-  getTasks: async (params) => apiClient.get("/tasks", params),
-  getProjectTasks: async (projectId, params) =>
-    apiClient.get(`/projects/${projectId}/tasks`, params),
+  getTasks: async (params, config = {}) => apiClient.get("/tasks", params, config),
+  getProjectTasks: async (projectId, params, config = {}) =>
+    apiClient.get(`/projects/${projectId}/tasks`, params, config),
   getTaskById: async (id, config) => apiClient.get(`/tasks/${id}`, undefined, config),
   createTask: async (data) => {
     const payload = data?.subtasks

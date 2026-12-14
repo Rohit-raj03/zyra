@@ -153,7 +153,7 @@ export const MentionTextarea = ({
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         disabled={disabled}
-        className={`w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 text-xs text-slate-800 placeholder-slate-400 bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all resize-none shadow-xs ${className}`}
+        className={`w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-xs text-slate-800 placeholder-slate-400 bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all resize-none shadow-xs ${className}`}
       />
 
       {/* Floating Autocomplete Dropdown */}

@@ -14,18 +14,115 @@ import {
 import { taskService } from "../services/task.service.js";
 import { showToast, extractErrorMessage } from "../../../shared/utils/toast.js";
 import { onSessionReset } from "../../../shared/api/sessionEvents.js";
+import {
+  awaitWithAbortSignal,
+  createAbortError,
+  isAbortError,
+  normalizeFetchArgs,
+} from "../../dashboard/utils/requestCache.js";
 
 // Global cache and request deduplication state
+let sharedTasksList = [];
+let hasFetchedTasks = false;
 let inFlightTasksPromise = null;
+let inFlightTasksController = null;
+const activeTasksCallers = new Set();
 let lastTasksFetchTimestamp = 0;
+let tasksCacheEpoch = 0;
 const CACHE_TTL_MS = 15000; // 15 seconds cache window
 
+export const hasFreshTasksCache = () =>
+  hasFetchedTasks && Date.now() - lastTasksFetchTimestamp < CACHE_TTL_MS;
+
 export const clearTasksCache = () => {
+  sharedTasksList = [];
+  hasFetchedTasks = false;
+  tasksCacheEpoch += 1;
+  inFlightTasksController?.abort();
+  inFlightTasksController = null;
   inFlightTasksPromise = null;
+  activeTasksCallers.clear();
   lastTasksFetchTimestamp = 0;
 };
 
 onSessionReset(clearTasksCache);
+
+export async function fetchTasksWithCache(
+  forceOrOptions = false,
+  maybeOptions = {},
+  { dispatch, getCurrentTasks } = {}
+) {
+  const { force, signal } = normalizeFetchArgs(forceOrOptions, maybeOptions);
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+
+  if (!force && hasFreshTasksCache()) {
+    return typeof getCurrentTasks === "function"
+      ? getCurrentTasks()
+      : sharedTasksList;
+  }
+
+  if (
+    inFlightTasksPromise &&
+    !inFlightTasksController?.signal.aborted &&
+    activeTasksCallers.size > 0
+  ) {
+    return awaitWithAbortSignal(
+      inFlightTasksPromise,
+      inFlightTasksController,
+      activeTasksCallers,
+      signal
+    );
+  }
+
+  const controller = new AbortController();
+  const requestEpoch = tasksCacheEpoch;
+  inFlightTasksController = controller;
+
+  const promise = (async () => {
+    try {
+      if (!hasFetchedTasks) {
+        dispatch?.(setLoading(true));
+      }
+      const res = await taskService.getTasks(
+        { scope: "mine" },
+        { signal: controller.signal }
+      );
+      if (requestEpoch !== tasksCacheEpoch || controller.signal.aborted) {
+        return undefined;
+      }
+      const serverTasks = res?.tasks || res?.data;
+      if (Array.isArray(serverTasks)) {
+        sharedTasksList = serverTasks;
+        hasFetchedTasks = true;
+        lastTasksFetchTimestamp = Date.now();
+        dispatch?.(setTasks(serverTasks));
+      }
+      return serverTasks;
+    } catch (err) {
+      if (
+        requestEpoch === tasksCacheEpoch &&
+        !isAbortError(err, controller.signal)
+      ) {
+        console.warn("Could not fetch tasks from server:", err.message);
+        dispatch?.(setError(err.message));
+      }
+      throw err;
+    } finally {
+      if (inFlightTasksController === controller) {
+        inFlightTasksPromise = null;
+        inFlightTasksController = null;
+        activeTasksCallers.clear();
+        dispatch?.(setLoading(false));
+      }
+    }
+  })();
+
+  inFlightTasksPromise = promise;
+
+  return awaitWithAbortSignal(promise, controller, activeTasksCallers, signal);
+}
 
 export function useTasks(options = {}) {
   const { autoFetch = true } = options;
@@ -39,45 +136,22 @@ export function useTasks(options = {}) {
     tasksRef.current = tasks;
   }, [tasks]);
 
-  const fetchTasks = useCallback(async (force = false) => {
-    const isCacheValid = tasksRef.current.length > 0 && Date.now() - lastTasksFetchTimestamp < CACHE_TTL_MS;
-    if (!force && isCacheValid) {
-      return tasksRef.current;
-    }
-
-    if (inFlightTasksPromise) {
-      return inFlightTasksPromise;
-    }
-
-    inFlightTasksPromise = (async () => {
-      try {
-        if (tasksRef.current.length === 0) {
-          dispatch(setLoading(true));
-        }
-        const res = await taskService.getTasks({ scope: "accessible" });
-        const serverTasks = res?.tasks || res?.data;
-        if (Array.isArray(serverTasks)) {
-          dispatch(setTasks(serverTasks));
-          lastTasksFetchTimestamp = Date.now();
-        }
-        return serverTasks;
-      } catch (err) {
-        console.warn("Could not fetch tasks from server:", err.message);
-        dispatch(setError(err.message));
-        throw err;
-      } finally {
-        dispatch(setLoading(false));
-        inFlightTasksPromise = null;
-      }
-    })();
-
-    return inFlightTasksPromise;
-  }, [dispatch]);
+  const fetchTasks = useCallback(
+    (forceOrOptions = false, maybeOptions = {}) =>
+      fetchTasksWithCache(forceOrOptions, maybeOptions, {
+        dispatch,
+        getCurrentTasks: () => tasksRef.current,
+      }),
+    [dispatch]
+  );
 
   useEffect(() => {
-    if (autoFetch) {
-      fetchTasks().catch(() => {});
-    }
+    if (!autoFetch) return undefined;
+    const controller = new AbortController();
+    fetchTasks(false, { signal: controller.signal }).catch(() => {});
+    return () => {
+      controller.abort();
+    };
   }, [autoFetch, fetchTasks]);
 
   const filteredTasks = useMemo(() => {

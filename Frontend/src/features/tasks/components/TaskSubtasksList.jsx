@@ -243,14 +243,14 @@ export const TaskSubtasksList = ({ subtasks = [], onChange }) => {
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleAdd(e);
               }}
-              className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
           <button
             type="button"
             onClick={handleAdd}
             disabled={!newSubtaskTitle.trim()}
-            className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-primary border border-indigo-200/80 text-xs font-bold transition-colors disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-primary border border-indigo-200/80 text-xs font-bold transition-colors disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1 cursor-pointer"
           >
             <Plus size={13} />
             <span>Add Step</span>

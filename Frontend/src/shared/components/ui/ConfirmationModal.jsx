@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Trash2, ShieldAlert } from 'lucide-react';
 import { Modal } from './Modal.jsx';
+import { Button } from './Button.jsx';
 
 /**
  * Shared UI Component: ConfirmationModal
@@ -61,25 +62,37 @@ export const ConfirmationModal = ({
           type="button"
           onClick={onClose}
           disabled={isLoading}
-          className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50 cursor-pointer"
+          className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50 cursor-pointer"
         >
           {cancelLabel}
         </button>
-        <button
-          type="button"
-          disabled={isLoading}
-          onClick={async () => {
-            await onConfirm?.();
-            onClose?.();
-          }}
-          className={`px-5 py-2 rounded-xl text-white text-xs font-bold shadow-sm transition-all active:scale-98 cursor-pointer disabled:opacity-50 ${
-            confirmVariant === 'danger'
-              ? 'bg-rose-600 hover:bg-rose-700'
-              : 'bg-amber-600 hover:bg-amber-700'
-          }`}
-        >
-          {isLoading ? 'Processing...' : confirmLabel}
-        </button>
+        {confirmVariant === 'danger' ? (
+          <Button
+            type="button"
+            variant="danger"
+            size="md"
+            loading={isLoading}
+            onClick={async () => {
+              await onConfirm?.();
+              onClose?.();
+            }}
+            className="rounded-xl"
+          >
+            {isLoading ? 'Processing...' : confirmLabel}
+          </Button>
+        ) : (
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={async () => {
+              await onConfirm?.();
+              onClose?.();
+            }}
+            className="px-5 py-2 rounded-lg text-white text-xs font-bold shadow-sm transition-all active:scale-98 cursor-pointer disabled:opacity-50 bg-amber-600 hover:bg-amber-700"
+          >
+            {isLoading ? 'Processing...' : confirmLabel}
+          </button>
+        )}
       </div>
     </Modal>
   );

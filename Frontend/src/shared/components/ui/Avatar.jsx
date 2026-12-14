@@ -60,6 +60,7 @@ export const Avatar = ({ src, name = '', email = '', size = 'md', className = ''
       <img
         src={src.trim()}
         alt={altText}
+        referrerPolicy="no-referrer"
         onError={() => setImageError(true)}
         className={`rounded-full object-cover shrink-0 inline-block ${sizeClass} ${cleanClassName}`}
       />

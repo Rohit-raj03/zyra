@@ -151,7 +151,7 @@ export const TaskTagsInput = ({
             onKeyDown={handleKeyDown}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
-            className="w-full pl-7 pr-3 py-1.5 rounded-xl border text-xs bg-white placeholder-slate-400 text-slate-800 transition-all outline-hidden"
+            className="w-full pl-7 pr-3 py-1.5 rounded-lg border text-xs bg-white placeholder-slate-400 text-slate-800 transition-all outline-hidden"
             style={{
               borderColor: isFocused ? tokens.primary : "#e2e8f0",
               boxShadow: isFocused ? `0 0 0 3px ${tokens.bgLight}` : "none",
@@ -162,7 +162,7 @@ export const TaskTagsInput = ({
           type="button"
           onClick={() => handleAddTag(inputValue)}
           disabled={!inputValue.trim()}
-          className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1 cursor-pointer shadow-2xs hover:brightness-105 active:scale-98"
+          className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1 cursor-pointer shadow-2xs hover:brightness-105 active:scale-98"
           style={{
             backgroundColor: tokens.primary,
             color: tokens.textColor,
@@ -195,7 +195,7 @@ export const TaskTagsInput = ({
                 e.currentTarget.style.color = "";
                 e.currentTarget.style.borderColor = "";
               }}
-              className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/60 transition-colors cursor-pointer"
+              className="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200/60 transition-colors cursor-pointer"
             >
               #{suggested}
             </button>

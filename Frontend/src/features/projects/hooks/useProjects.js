@@ -16,18 +16,121 @@ import {
 import { projectService } from "../services/project.service.js";
 import { showToast, extractErrorMessage } from "../../../shared/utils/toast.js";
 import { onSessionReset } from "../../../shared/api/sessionEvents.js";
+import {
+  awaitWithAbortSignal,
+  createAbortError,
+  isAbortError,
+  normalizeFetchArgs,
+} from "../../dashboard/utils/requestCache.js";
 
 // Global cache and request deduplication state for projects
+let sharedProjectsList = [];
+let hasFetchedProjects = false;
 let inFlightProjectsPromise = null;
+let inFlightProjectsController = null;
+const activeProjectsCallers = new Set();
 let lastProjectsFetchTimestamp = 0;
+let projectsCacheEpoch = 0;
 const PROJECTS_CACHE_TTL_MS = 15000;
 
+export const hasFreshProjectsCache = () =>
+  hasFetchedProjects &&
+  Date.now() - lastProjectsFetchTimestamp < PROJECTS_CACHE_TTL_MS;
+
 export const clearProjectsCache = () => {
+  sharedProjectsList = [];
+  hasFetchedProjects = false;
+  projectsCacheEpoch += 1;
+  inFlightProjectsController?.abort();
+  inFlightProjectsController = null;
   inFlightProjectsPromise = null;
+  activeProjectsCallers.clear();
   lastProjectsFetchTimestamp = 0;
 };
 
 onSessionReset(clearProjectsCache);
+
+export async function fetchProjectsWithCache(
+  forceOrOptions = false,
+  maybeOptions = {},
+  { dispatch, getCurrentProjects } = {}
+) {
+  const { force, signal } = normalizeFetchArgs(forceOrOptions, maybeOptions);
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+
+  if (!force && hasFreshProjectsCache()) {
+    return typeof getCurrentProjects === "function"
+      ? getCurrentProjects()
+      : sharedProjectsList;
+  }
+
+  if (
+    inFlightProjectsPromise &&
+    !inFlightProjectsController?.signal.aborted &&
+    activeProjectsCallers.size > 0
+  ) {
+    return awaitWithAbortSignal(
+      inFlightProjectsPromise,
+      inFlightProjectsController,
+      activeProjectsCallers,
+      signal
+    );
+  }
+
+  const controller = new AbortController();
+  const requestEpoch = projectsCacheEpoch;
+  inFlightProjectsController = controller;
+
+  const promise = (async () => {
+    try {
+      if (!hasFetchedProjects) {
+        dispatch?.(setLoading(true));
+      }
+      const res = await projectService.getProjects(
+        { scope: "mine" },
+        { signal: controller.signal }
+      );
+      if (requestEpoch !== projectsCacheEpoch || controller.signal.aborted) {
+        return undefined;
+      }
+      const serverProjects = res?.projects || res?.data;
+      if (Array.isArray(serverProjects)) {
+        sharedProjectsList = serverProjects;
+        hasFetchedProjects = true;
+        lastProjectsFetchTimestamp = Date.now();
+        dispatch?.(setProjects(serverProjects));
+      }
+      return serverProjects;
+    } catch (err) {
+      if (
+        requestEpoch === projectsCacheEpoch &&
+        !isAbortError(err, controller.signal)
+      ) {
+        console.warn("Could not fetch projects from server:", err.message);
+        dispatch?.(setError(err.message));
+      }
+      throw err;
+    } finally {
+      if (inFlightProjectsController === controller) {
+        inFlightProjectsPromise = null;
+        inFlightProjectsController = null;
+        activeProjectsCallers.clear();
+        dispatch?.(setLoading(false));
+      }
+    }
+  })();
+
+  inFlightProjectsPromise = promise;
+
+  return awaitWithAbortSignal(
+    promise,
+    controller,
+    activeProjectsCallers,
+    signal
+  );
+}
 
 /**
  * Feature Hook: useProjects
@@ -47,45 +150,22 @@ export function useProjects(options = {}) {
   }, [projects]);
 
   // Fetch projects from server on mount with deduplication and caching
-  const fetchProjects = useCallback(async (force = false) => {
-    const isCacheValid = projectsRef.current.length > 0 && Date.now() - lastProjectsFetchTimestamp < PROJECTS_CACHE_TTL_MS;
-    if (!force && isCacheValid) {
-      return projectsRef.current;
-    }
-
-    if (inFlightProjectsPromise) {
-      return inFlightProjectsPromise;
-    }
-
-    inFlightProjectsPromise = (async () => {
-      try {
-        if (projectsRef.current.length === 0) {
-          dispatch(setLoading(true));
-        }
-        const res = await projectService.getProjects({ scope: "mine" });
-        const serverProjects = res?.projects || res?.data;
-        if (Array.isArray(serverProjects)) {
-          dispatch(setProjects(serverProjects));
-          lastProjectsFetchTimestamp = Date.now();
-        }
-        return serverProjects;
-      } catch (err) {
-        console.warn("Could not fetch projects from server:", err.message);
-        dispatch(setError(err.message));
-        throw err;
-      } finally {
-        dispatch(setLoading(false));
-        inFlightProjectsPromise = null;
-      }
-    })();
-
-    return inFlightProjectsPromise;
-  }, [dispatch]);
+  const fetchProjects = useCallback(
+    (forceOrOptions = false, maybeOptions = {}) =>
+      fetchProjectsWithCache(forceOrOptions, maybeOptions, {
+        dispatch,
+        getCurrentProjects: () => projectsRef.current,
+      }),
+    [dispatch]
+  );
 
   useEffect(() => {
-    if (autoFetch) {
-      fetchProjects().catch(() => {});
-    }
+    if (!autoFetch) return undefined;
+    const controller = new AbortController();
+    fetchProjects(false, { signal: controller.signal }).catch(() => {});
+    return () => {
+      controller.abort();
+    };
   }, [autoFetch, fetchProjects]);
 
   // Compute linked tasks and completion percentage dynamically for every project
@@ -95,7 +175,8 @@ export function useProjects(options = {}) {
       const projectTasks = tasks.filter(
         (t) => (t.projectId || t.project?._id || t.project) === pId
       );
-      const totalTasks = projectTasks.length > 0 ? projectTasks.length : p.tasksCount || 0;
+      const totalTasks =
+        projectTasks.length > 0 ? projectTasks.length : p.tasksCount || 0;
       const completedTasks =
         projectTasks.length > 0
           ? projectTasks.filter(
@@ -106,7 +187,9 @@ export function useProjects(options = {}) {
             ).length
           : p.completedTasksCount || 0;
       const progress =
-        totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : p.progress || 0;
+        totalTasks > 0
+          ? Math.round((completedTasks / totalTasks) * 100)
+          : p.progress || 0;
 
       return {
         ...p,
@@ -281,14 +364,24 @@ export function useProjects(options = {}) {
     }
   };
 
-  const handleUpdateMemberRole = async (projectId, memberId, role, projectRole, tags) => {
+  const handleUpdateMemberRole = async (
+    projectId,
+    memberId,
+    role,
+    projectRole,
+    tags
+  ) => {
     try {
       const payload = {
         role,
         projectRole,
         ...(Array.isArray(tags) ? { tags, projectRoles: tags } : {}),
       };
-      const res = await projectService.updateProjectMemberRole(projectId, memberId, payload);
+      const res = await projectService.updateProjectMemberRole(
+        projectId,
+        memberId,
+        payload
+      );
       if (res?.members) {
         dispatch(
           updateProjectAction({
