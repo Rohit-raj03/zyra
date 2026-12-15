@@ -356,13 +356,9 @@ export const Toast = ({
                 key={`${id}-${variant}-${resolvedDuration}-${message}`}
                 style={{
                   backgroundColor: style.fillBg,
-                  animationName: "toast-progress",
                   animationDuration: `${resolvedDuration}ms`,
-                  animationTimingFunction: "linear",
-                  animationFillMode: "forwards",
-                  animationPlayState: isPaused ? "paused" : "running",
                 }}
-                className="h-full"
+                className={`h-full animate-toast-progress ${isPaused ? "animate-toast-progress-paused" : "animate-toast-progress-running"}`}
               />
             )}
           </div>

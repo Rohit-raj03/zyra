@@ -4,20 +4,20 @@
 @theme {
   /* Brand Color Tokens */
   --color-primary: #3f96fd;
-  --color-primary-hover: #2584f4;
+  --color-primary-hover: #2b83eb;
   --color-primary-light: #eff6ff;
   --color-primary-subtle: #dbeafe;
 
   /* Accent Color Tokens */
   --color-accent-cyan: #00c2ff;
   --color-accent-cyan-accessible: #0284c7;
-  --color-accent-purple: #7064f6;
+  --color-accent-purple: #7064f6; /* Legacy token retained for out-of-scope TaskActivityChart */
   --color-accent-amber: #f59e0b;
   --color-accent-emerald: #10b981;
-  --color-accent-rose: #ef4444;
+  --color-accent-rose: #f43f5e;
 
   /* Surface & Background Tokens */
-  --color-surface-page: #f4f7fe;
+  --color-surface-page: #f8fafc;
   --color-surface-card: #ffffff;
   --color-surface-input: #f8fafc;
   --color-surface-subtle: #f1f5f9;
@@ -55,11 +55,17 @@
       rgba(255, 255, 255, 0) 100%
     );
     background-clip: padding-box;
-    border: 1px solid color-mix(in srgb, var(--color-primary) 90%, var(--color-primary-hover) 10%);
+    border: 1px solid
+      color-mix(
+        in srgb,
+        var(--color-primary) 90%,
+        var(--color-primary-hover) 10%
+      );
     --tw-inset-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.22),
       inset 0 -1px 1px rgba(15, 23, 42, 0.05);
-    --tw-shadow: 0 1px 2px color-mix(in srgb, var(--color-primary) 22%, transparent);
+    --tw-shadow: 0 1px 2px
+      color-mix(in srgb, var(--color-primary) 22%, transparent);
     box-shadow:
       var(--tw-inset-shadow), var(--tw-inset-ring-shadow),
       var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -71,6 +77,32 @@
   }
 
   .t-surface-primary:active:not(:disabled) {
+    --tw-inset-shadow: inset 0 1.5px 3px rgba(15, 23, 42, 0.14);
+    --tw-shadow: 0 0 0 transparent;
+  }
+
+  .t-surface-danger {
+    background-color: #f43f5e;
+    background-image: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.1) 0%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    background-clip: padding-box;
+    border: 1px solid rgba(225, 29, 72, 0.35);
+    --tw-inset-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    --tw-shadow: 0 1px 2px rgba(244, 63, 94, 0.14);
+    box-shadow:
+      var(--tw-inset-shadow), var(--tw-inset-ring-shadow),
+      var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .t-surface-danger:hover:not(:disabled) {
+    background-color: #e11d48;
+    border-color: rgba(190, 18, 60, 0.45);
+  }
+
+  .t-surface-danger:active:not(:disabled) {
     --tw-inset-shadow: inset 0 1.5px 3px rgba(15, 23, 42, 0.14);
     --tw-shadow: 0 0 0 transparent;
   }
@@ -128,34 +160,6 @@
       inset 0 -1px 0 rgba(255, 255, 255, 0.03);
   }
 
-  .t-surface-danger {
-    background-color: #e11d48;
-    background-image: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.14) 0%,
-      rgba(255, 255, 255, 0) 100%
-    );
-    background-clip: padding-box;
-    border: 1px solid rgba(190, 18, 60, 0.9);
-    --tw-inset-shadow:
-      inset 0 1px 1px rgba(255, 228, 230, 0.45),
-      inset 0 -2px 4px rgba(15, 23, 42, 0.22);
-    --tw-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-    box-shadow:
-      var(--tw-inset-shadow), var(--tw-inset-ring-shadow),
-      var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  }
-
-  .t-surface-danger:hover:not(:disabled) {
-    background-color: #be123c;
-  }
-
-  .t-surface-danger:active:not(:disabled) {
-    --tw-inset-shadow:
-      inset 0 2px 4px rgba(15, 23, 42, 0.25),
-      inset 0 1px 1px rgba(255, 228, 230, 0.2);
-  }
-
   /* Subtle Tactile Icon Badges (KPI Cards) */
   .t-icon-badge {
     background-color: var(--color-primary-light);
@@ -180,11 +184,12 @@
       rgba(255, 241, 242, 0.95) 100%
     );
     background-clip: padding-box;
-    border: 1px solid color-mix(in srgb, var(--color-accent-rose) 22%, transparent);
+    border: 1px solid
+      color-mix(in srgb, var(--color-accent-rose) 22%, transparent);
     box-shadow:
       inset 0 1px 0 #ffffff,
-      inset 0 -1.5px 3px rgba(239, 68, 68, 0.12),
-      0 2px 4px rgba(239, 68, 68, 0.08);
+      inset 0 -1.5px 3px rgba(244, 63, 94, 0.12),
+      0 2px 4px rgba(244, 63, 94, 0.08);
   }
 }
 
@@ -225,30 +230,90 @@
   ) !important; /* Darker primary when dragging */
 }
 
-/* Sleek 4px Scrollbar for Notification Dropdown */
+/* Sleek 4px Scrollbar for Dropdowns, Popovers & Lists */
+.thin-scrollbar,
 .notification-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(203, 213, 225, 0.8) transparent;
 }
 
+.thin-scrollbar:hover,
 .notification-scrollbar:hover {
   scrollbar-color: rgba(63, 150, 253, 0.6) transparent;
 }
 
+.thin-scrollbar::-webkit-scrollbar,
 .notification-scrollbar::-webkit-scrollbar {
   width: 4px;
   height: 4px;
 }
 
+.thin-scrollbar::-webkit-scrollbar-track,
 .notification-scrollbar::-webkit-scrollbar-track {
   background: transparent;
 }
 
+.thin-scrollbar::-webkit-scrollbar-thumb,
 .notification-scrollbar::-webkit-scrollbar-thumb {
   background-color: rgba(203, 213, 225, 0.8);
   border-radius: 9999px;
+  transition: background-color 0.15s ease-in-out;
 }
 
+.thin-scrollbar::-webkit-scrollbar-thumb:hover,
 .notification-scrollbar::-webkit-scrollbar-thumb:hover {
   background-color: rgba(63, 150, 253, 0.6) !important;
+}
+
+/* Global Toast Animations */
+@keyframes toast-progress {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+@keyframes toast-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-32px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.animate-toast-enter {
+  animation: toast-enter 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-toast-indeterminate {
+  animation: toast-indeterminate 1.4s ease-in-out infinite;
+}
+
+.animate-toast-progress {
+  animation-name: toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  will-change: width;
+}
+
+.animate-toast-progress-paused {
+  animation-play-state: paused;
+}
+
+.animate-toast-progress-running {
+  animation-play-state: running;
 }
