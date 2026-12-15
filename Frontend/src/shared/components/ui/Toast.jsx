@@ -167,7 +167,15 @@ export const Toast = ({
         timerRef.current = null;
       }
     };
-  }, [id, variant, message, resolvedDuration, isPending, isExiting, triggerDismiss]);
+  }, [
+    id,
+    variant,
+    message,
+    resolvedDuration,
+    isPending,
+    isExiting,
+    triggerDismiss,
+  ]);
 
   useEffect(() => {
     const checkOverflow = () => {
@@ -231,7 +239,7 @@ export const Toast = ({
             backgroundColor: "#0f172a",
             color: "#f8fafc",
           }}
-          className="absolute top-full right-0 mt-2 z-50 max-w-full rounded-[10px] px-3 py-2 text-xs leading-relaxed shadow-lg pointer-events-none break-words"
+          className="absolute top-full right-0 mt-2 z-50 max-w-full rounded-[10px] px-3 py-2 text-xs leading-relaxed shadow-lg pointer-events-none wrap-break-word"
         >
           <p className="font-medium">{message}</p>
           {subtext && <p className="mt-0.5 text-slate-300">{subtext}</p>}
@@ -239,14 +247,16 @@ export const Toast = ({
       )}
 
       <div
-        role={variant === "failed" || variant === "warning" ? "alert" : "status"}
+        role={
+          variant === "failed" || variant === "warning" ? "alert" : "status"
+        }
         aria-live={variant === "failed" ? "assertive" : "polite"}
         style={{
           backgroundColor: style.bg,
           borderColor: style.border,
           boxShadow: style.shadow,
         }}
-        className={`relative overflow-hidden rounded-[12px] border px-4 py-[13px] min-h-[60px] flex justify-between items-center gap-3 w-full transition-all duration-180 ${
+        className={`relative overflow-hidden rounded-xl border px-4 py-3.25 min-h-15 flex justify-between items-center gap-3 w-full transition-all duration-180 ${
           isExiting
             ? "opacity-0 translate-x-4 scale-[0.98]"
             : "animate-toast-enter"
@@ -260,7 +270,7 @@ export const Toast = ({
               borderColor: style.iconBoxBorder,
               color: style.iconColor,
             }}
-            className="w-8 h-8 rounded-[8px] border flex items-center justify-center shrink-0"
+            className="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0"
             aria-hidden="true"
           >
             <Icon
@@ -274,7 +284,7 @@ export const Toast = ({
             <p
               ref={messageRef}
               style={{ color: style.textColor }}
-              className="text-sm font-medium leading-snug line-clamp-2 break-words"
+              className="text-sm font-medium leading-snug line-clamp-2 wrap-break-word"
             >
               {message}
             </p>
@@ -282,7 +292,7 @@ export const Toast = ({
               <p
                 ref={subtextRef}
                 style={{ color: style.subtextColor }}
-                className="text-xs opacity-85 mt-0.5 leading-snug line-clamp-2 break-words"
+                className="text-xs opacity-85 mt-0.5 leading-snug line-clamp-2 wrap-break-word"
               >
                 {subtext}
               </p>
@@ -290,71 +300,73 @@ export const Toast = ({
           </div>
         </div>
 
-      {/* Right Actions Section */}
-      <div className="flex items-center gap-1.5 shrink-0">
-        {showRetryButton && (
+        {/* Right Actions Section */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {showRetryButton && (
+            <button
+              type="button"
+              onClick={() => onRetry?.(id)}
+              onMouseEnter={() => setIsRetryHovered(true)}
+              onMouseLeave={() => setIsRetryHovered(false)}
+              style={{
+                backgroundColor: isRetryHovered
+                  ? style.retryHoverBg || "#ea580c"
+                  : style.retryBg || "#f97316",
+                color: style.retryText || "#ffffff",
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.75 py-1.5 text-[12.5px] font-semibold active:scale-95 transition cursor-pointer"
+            >
+              <RotateCw size={13} strokeWidth={2.2} aria-hidden="true" />
+              <span>Retry</span>
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => onRetry?.(id)}
-            onMouseEnter={() => setIsRetryHovered(true)}
-            onMouseLeave={() => setIsRetryHovered(false)}
+            onClick={triggerDismiss}
+            onMouseEnter={() => setIsCloseHovered(true)}
+            onMouseLeave={() => setIsCloseHovered(false)}
+            aria-label="Dismiss notification"
             style={{
-              backgroundColor: isRetryHovered
-                ? style.retryHoverBg || "#ea580c"
-                : style.retryBg || "#f97316",
-              color: style.retryText || "#ffffff",
+              color: style.closeColor,
+              backgroundColor: isCloseHovered
+                ? style.closeHoverBg
+                : "transparent",
             }}
-            className="inline-flex items-center gap-1.5 rounded-[8px] px-[11px] py-[6px] text-[12.5px] font-semibold active:scale-95 transition cursor-pointer"
+            className="w-6.5 h-6.5 rounded-lg flex items-center justify-center opacity-70 hover:opacity-100 transition cursor-pointer"
           >
-            <RotateCw size={13} strokeWidth={2.2} aria-hidden="true" />
-            <span>Retry</span>
+            <X size={16} strokeWidth={2.2} aria-hidden="true" />
           </button>
-        )}
-
-        <button
-          type="button"
-          onClick={triggerDismiss}
-          onMouseEnter={() => setIsCloseHovered(true)}
-          onMouseLeave={() => setIsCloseHovered(false)}
-          aria-label="Dismiss notification"
-          style={{
-            color: style.closeColor,
-            backgroundColor: isCloseHovered ? style.closeHoverBg : "transparent",
-          }}
-          className="w-[26px] h-[26px] rounded-[8px] flex items-center justify-center opacity-70 hover:opacity-100 transition cursor-pointer"
-        >
-          <X size={16} strokeWidth={2.2} aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Bottom Progress Bar */}
-      {(isPending || resolvedDuration > 0) && (
-        <div
-          style={{ backgroundColor: style.trackBg }}
-          className="absolute bottom-0 left-0 right-0 h-[3px] overflow-hidden"
-          aria-hidden="true"
-        >
-          {isPending ? (
-            <div
-              style={{ backgroundColor: style.fillBg }}
-              className="h-full w-[40%] rounded-full animate-toast-indeterminate"
-            />
-          ) : (
-            <div
-              key={`${id}-${variant}-${resolvedDuration}-${message}`}
-              style={{
-                backgroundColor: style.fillBg,
-                animationName: "toast-progress",
-                animationDuration: `${resolvedDuration}ms`,
-                animationTimingFunction: "linear",
-                animationFillMode: "forwards",
-                animationPlayState: isPaused ? "paused" : "running",
-              }}
-              className="h-full"
-            />
-          )}
         </div>
-      )}
+
+        {/* Bottom Progress Bar */}
+        {(isPending || resolvedDuration > 0) && (
+          <div
+            style={{ backgroundColor: style.trackBg }}
+            className="absolute bottom-0 left-0 right-0 h-0.75 overflow-hidden"
+            aria-hidden="true"
+          >
+            {isPending ? (
+              <div
+                style={{ backgroundColor: style.fillBg }}
+                className="h-full w-[40%] rounded-full animate-toast-indeterminate"
+              />
+            ) : (
+              <div
+                key={`${id}-${variant}-${resolvedDuration}-${message}`}
+                style={{
+                  backgroundColor: style.fillBg,
+                  animationName: "toast-progress",
+                  animationDuration: `${resolvedDuration}ms`,
+                  animationTimingFunction: "linear",
+                  animationFillMode: "forwards",
+                  animationPlayState: isPaused ? "paused" : "running",
+                }}
+                className="h-full"
+              />
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

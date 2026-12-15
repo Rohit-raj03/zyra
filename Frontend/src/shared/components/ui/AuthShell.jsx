@@ -28,7 +28,7 @@ export const AuthShell = ({
     <img
       src={BRAND.AUTH_LOGO_PATH}
       alt={BRAND.COMPANY_NAME}
-      className="w-14 h-14 object-contain mx-auto drop-shadow-sm transition-transform duration-150"
+      className="w-12 h-12 sm:w-14 sm:h-14 object-contain shrink-0 mx-auto drop-shadow-sm transition-transform duration-150"
     />
   );
 
@@ -46,7 +46,7 @@ export const AuthShell = ({
               <img
                 src={BRAND.AUTH_LOGO_PATH}
                 alt={BRAND.COMPANY_NAME}
-                className="w-14 h-14 object-contain mx-auto drop-shadow-sm group-hover:scale-105 transition-transform duration-150"
+                className="w-12 h-12 sm:w-14 sm:h-14 object-contain shrink-0 mx-auto drop-shadow-sm group-hover:scale-105 transition-transform duration-150"
               />
             </Link>
           )}

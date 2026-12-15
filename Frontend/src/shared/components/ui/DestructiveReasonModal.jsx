@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { AlertTriangle, Trash2, Loader2 } from "lucide-react";
+import { AlertTriangle, Trash2 } from "lucide-react";
 import { Modal } from "./Modal.jsx";
+import { Button } from "./Button.jsx";
 
 const MAX_REASON_LENGTH = 500;
 
@@ -135,7 +136,7 @@ export const DestructiveReasonModal = ({
             onChange={handleReasonChange}
             onBlur={handleBlur}
             disabled={isDeleting}
-            className={`w-full p-3.5 rounded-2xl border text-xs bg-white text-slate-800 focus:outline-hidden focus:ring-2 transition-all resize-none shadow-2xs ${
+            className={`w-full p-3.5 rounded-lg border text-xs bg-white text-slate-800 focus:outline-hidden focus:ring-2 transition-all resize-none shadow-2xs ${
               localError || (touched && !isValid)
                 ? "border-rose-400 focus:ring-rose-200 bg-rose-50/20"
                 : "border-slate-200 focus:border-primary focus:ring-primary/20"
@@ -154,28 +155,22 @@ export const DestructiveReasonModal = ({
             type="button"
             onClick={onClose}
             disabled={isDeleting}
-            className="px-5 py-2.5 rounded-2xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
+            className="px-5 py-2.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>
 
-          <button
+          <Button
             type="submit"
+            variant="danger"
+            size="md"
+            loading={isDeleting}
             disabled={!isValid || isDeleting}
-            className="px-6 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-200 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+            leftIcon={Trash2}
+            className="rounded-xl"
           >
-            {isDeleting ? (
-              <>
-                <Loader2 size={14} className="animate-spin" />
-                <span>{deletingLabel}</span>
-              </>
-            ) : (
-              <>
-                <Trash2 size={14} />
-                <span>{confirmLabel}</span>
-              </>
-            )}
-          </button>
+            {isDeleting ? deletingLabel : confirmLabel}
+          </Button>
         </div>
       </form>
     </Modal>

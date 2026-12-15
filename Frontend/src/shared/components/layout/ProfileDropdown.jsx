@@ -15,8 +15,8 @@ import { Avatar } from "../ui/Avatar.jsx";
 import { useUserPresence } from "../../utils/presence.js";
 
 const ROLE_BADGE_STYLES = {
-  admin: "bg-[var(--color-primary)]/12 text-[var(--color-primary)]",
-  manager: "bg-[var(--color-primary)]/12 text-[var(--color-primary)]",
+  admin: "bg-primary/12 text-primary",
+  manager: "bg-primary/12 text-primary",
   member: "bg-slate-100 text-slate-600",
 };
 
@@ -80,22 +80,6 @@ const PresenceIndicator = ({ status, compact = false }) => {
   );
 };
 
-function getInitials(name, email) {
-  const trimmedName = typeof name === "string" ? name.trim() : "";
-  if (trimmedName) {
-    const parts = trimmedName.split(/\s+/).filter(Boolean);
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-    }
-    return trimmedName.slice(0, 2).toUpperCase();
-  }
-  const trimmedEmail = typeof email === "string" ? email.trim() : "";
-  if (trimmedEmail) {
-    return trimmedEmail[0].toUpperCase();
-  }
-  return "TM";
-}
-
 /**
  * Header user profile dropdown with interactive presence status submenu.
  */
@@ -103,14 +87,9 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [isStatusOpen, setIsStatusOpen] = useState(false);
-  const [avatarError, setAvatarError] = useState(false);
   const [presence, setPresence] = useUserPresence();
   const menuRef = useRef(null);
   const closeTimeoutRef = useRef(null);
-
-  useEffect(() => {
-    setAvatarError(false);
-  }, [user?.avatar]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -149,13 +128,6 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
 
   const currentPresence =
     PRESENCE_OPTIONS.find((opt) => opt.id === presence) || PRESENCE_OPTIONS[0];
-
-  const hasAvatar =
-    typeof user?.avatar === "string" &&
-    user.avatar.trim().length > 0 &&
-    !avatarError;
-
-  const initials = getInitials(user?.name, user?.email);
 
   const openStatusSubmenu = () => {
     if (closeTimeoutRef.current) {
@@ -196,7 +168,7 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
         onClick={handleToggleMenu}
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        className="group inline-flex items-center gap-2.5 px-1.5 py-1 bg-transparent border-0 shadow-none rounded-xl cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
+        className="group inline-flex items-center gap-2.5 px-2 py-1.5 border-0 bg-transparent hover:bg-slate-100/80 rounded-lg transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
       >
         <div className="relative w-8 h-8 shrink-0">
           <Avatar
@@ -207,7 +179,7 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
             className="w-8 h-8 rounded-full object-cover"
           />
           <span
-            className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-white rounded-full ring-[1.5px] ring-white flex items-center justify-center"
+            className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-white rounded-full ring-2 ring-white flex items-center justify-center"
             aria-hidden="true"
           >
             <PresenceIndicator status={presence} compact />
@@ -218,7 +190,7 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
             {user?.name || "Team Member"}
           </span>
           <span
-            className={`mt-0.5 capitalize px-2 py-0.5 rounded-md text-[11px] font-semibold leading-tight whitespace-nowrap ${
+            className={`mt-0.5 capitalize px-2 py-0.5 rounded-md text-[11px] font-semibold leading-none whitespace-nowrap ${
               ROLE_BADGE_STYLES[user?.role] || ROLE_BADGE_STYLES.member
             }`}
           >
@@ -226,7 +198,7 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
           </span>
         </div>
         <ChevronDown
-          className="w-4 h-4 text-slate-400 group-hover:text-primary hover:text-primary transition-colors duration-150 shrink-0 ml-0.5"
+          className="w-4 h-4 text-slate-400 group-hover:text-primary transition-colors shrink-0"
           aria-hidden="true"
         />
       </button>
@@ -235,27 +207,21 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
         <div
           role="menu"
           aria-label="User profile menu"
-          className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-100 py-1.5 z-50"
+          className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-(--shadow-elevated) border border-slate-200/80 p-1.5 z-50"
         >
           {/* User Info Header */}
-          <div className="px-3.5 py-3 border-b border-slate-100 flex items-center gap-3">
-            {hasAvatar ? (
-              <img
-                src={user.avatar.trim()}
-                alt={user?.name || "Team Member"}
-                onError={() => setAvatarError(true)}
-                className="w-10 h-10 rounded-full object-cover shrink-0"
-              />
-            ) : (
-              <div className="w-10 h-10 rounded-full bg-primary text-white font-semibold text-sm flex items-center justify-center shrink-0 select-none">
-                {initials}
-              </div>
-            )}
+          <div className="px-3 py-2.5 border-b border-slate-100 flex items-center gap-3">
+            <Avatar
+              src={user?.avatar}
+              name={user?.name}
+              email={user?.email}
+              size="md"
+            />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-slate-900 truncate leading-tight">
                 {user?.name || "Team Member"}
               </p>
-              <p className="text-xs text-slate-400 truncate mt-0.5 leading-tight">
+              <p className="text-xs text-slate-500 truncate mt-0.5 leading-tight">
                 {user?.email || ""}
               </p>
             </div>
@@ -269,10 +235,11 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
           >
             <button
               type="button"
+              role="menuitem"
               onClick={() => setIsStatusOpen((prev) => !prev)}
               aria-haspopup="menu"
               aria-expanded={isStatusOpen}
-              className="w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-slate-50 transition-colors cursor-pointer"
+              className="w-full px-3 py-2 rounded-lg flex items-center justify-between gap-2 text-left hover:bg-slate-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 <PresenceIndicator status={currentPresence.id} />
@@ -292,7 +259,7 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
               <div
                 role="menu"
                 aria-label="Select presence status"
-                className="mt-1 mx-2 mb-1 sm:m-0 sm:absolute sm:right-full sm:top-0 sm:mr-2 bg-white border border-slate-200/80 shadow-lg rounded-2xl p-1.5 w-auto sm:w-64 z-50"
+                className="mt-1 mx-1 mb-1 sm:m-0 sm:absolute sm:right-full sm:top-0 sm:mr-2 bg-white border border-slate-200/80 shadow-(--shadow-elevated) rounded-2xl p-1.5 w-auto sm:w-64 z-50"
               >
                 {PRESENCE_OPTIONS.map((option) => {
                   const isActive = option.id === currentPresence.id;
@@ -303,7 +270,7 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
                       role="menuitemradio"
                       aria-checked={isActive}
                       onClick={() => handleSelectPresence(option.id)}
-                      className={`w-full px-3 py-2 rounded-xl flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+                      className={`w-full px-3 py-2 rounded-lg flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${
                         isActive
                           ? "bg-slate-100/90 font-semibold text-slate-900"
                           : "hover:bg-slate-50 text-slate-700 font-medium"
@@ -341,11 +308,12 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
           <div className="py-1">
             <button
               type="button"
+              role="menuitem"
               onClick={() => {
                 setIsOpen(false);
                 navigate(ROUTES.PROFILE);
               }}
-              className="w-full text-left px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition-colors cursor-pointer"
+              className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
             >
               <User
                 className="w-4 h-4 text-slate-500 shrink-0"
@@ -355,11 +323,12 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
             </button>
             <button
               type="button"
+              role="menuitem"
               onClick={() => {
                 setIsOpen(false);
                 navigate(ROUTES.SETTINGS);
               }}
-              className="w-full text-left px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition-colors cursor-pointer"
+              className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
             >
               <Settings
                 className="w-4 h-4 text-slate-500 shrink-0"
@@ -370,11 +339,12 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
             {(user?.role === "admin" || user?.role === "manager") && (
               <button
                 type="button"
+                role="menuitem"
                 onClick={() => {
                   setIsOpen(false);
                   navigate(ROUTES.ADMIN);
                 }}
-                className="w-full text-left px-3.5 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                className="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-slate-800 hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
               >
                 <span className="flex items-center gap-2.5 min-w-0">
                   <Shield
@@ -387,7 +357,7 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
                       : "Manager Console"}
                   </span>
                 </span>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/12 text-primary shrink-0">
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-primary/12 text-primary shrink-0">
                   {user?.role === "admin" ? "Root" : "Manager"}
                 </span>
               </button>
@@ -398,12 +368,13 @@ export const ProfileDropdown = ({ user, onLogout, onOpen }) => {
           <div className="border-t border-slate-100 pt-1">
             <button
               type="button"
+              role="menuitem"
               onClick={async () => {
                 setIsOpen(false);
                 await onLogout?.();
                 navigate(ROUTES.LOGIN, { replace: true });
               }}
-              className="w-full text-left px-3.5 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50/80 flex items-center gap-2.5 transition-colors cursor-pointer"
+              className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-rose-600 hover:bg-rose-50/80 flex items-center gap-2.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
             >
               <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Sign Out</span>

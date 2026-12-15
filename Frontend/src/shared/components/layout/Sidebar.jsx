@@ -171,7 +171,7 @@ export const Sidebar = ({ isOpen, onClose }) => {
                   <img
                     src={BRAND.PRODUCT_LOGO_PATH}
                     alt={BRAND.PRODUCT_NAME}
-                    className="w-11 h-11 min-w-9 min-h-9 object-contain drop-shadow-xs transition-transform hover:scale-105"
+                    className="w-10 h-10 sm:w-11 sm:h-11 min-w-10 min-h-10 object-contain shrink-0 drop-shadow-xs transition-transform hover:scale-105"
                   />
                 </button>
 
