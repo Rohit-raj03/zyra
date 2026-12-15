@@ -1,7 +1,7 @@
 import React from "react";
 import { Headphones } from "lucide-react";
 import { ForgotPasswordForm } from "../../features/auth/components/ForgotPasswordForm.jsx";
-import { AuthCardLayout } from "../../features/auth/components/AuthCardLayout.jsx";
+import { AuthShell } from "../../shared/components/ui/AuthShell.jsx";
 import { BRAND } from "../../shared/constants/branding.js";
 
 /**
@@ -11,17 +11,21 @@ import { BRAND } from "../../shared/constants/branding.js";
  */
 export const ForgotPasswordPage = () => {
   return (
-    <AuthCardLayout
+    <AuthShell
       title="Forgot your password?"
       subtitle={`Enter your email address and we'll send you a link to reset your ${BRAND.COMPANY_NAME} password.`}
       footerExtra={
-        <div className="w-full max-w-md text-center mt-4 -mb-1">
+        <div className="text-center pt-1">
           <div className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
-            <Headphones size={13} className="text-slate-400" />
+            <Headphones
+              size={13}
+              className="text-slate-400"
+              aria-hidden="true"
+            />
             <span>Having trouble?</span>
             <a
               href={`mailto:${BRAND.SUPPORT_EMAIL}`}
-              className="font-semibold text-primary hover:text-primary-hover hover:underline transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
+              className="font-semibold mt-2 text-primary hover:text-primary-hover hover:underline transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
             >
               Contact Support
             </a>
@@ -30,7 +34,7 @@ export const ForgotPasswordPage = () => {
       }
     >
       <ForgotPasswordForm />
-    </AuthCardLayout>
+    </AuthShell>
   );
 };
 
