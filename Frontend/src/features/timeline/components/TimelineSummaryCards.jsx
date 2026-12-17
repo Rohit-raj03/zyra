@@ -1,12 +1,12 @@
 import React, { useMemo } from "react";
 import { Flag, CheckCircle2, Clock, Zap } from "lucide-react";
-import { Card } from "../../../shared/components/ui/Card.jsx";
 import { formatDateForInput } from "../../../shared/utils/formatDate.js";
 
 /**
  * Feature Component: TimelineSummaryCards
  * Layer: features/timeline/components/
- * Responsibility: Displays live metrics and status KPIs for projects and tasks on the timeline.
+ * Responsibility: Displays live metrics and status KPIs for projects and tasks on the timeline,
+ * aligned with the Dashboard KPI card layout and semantic token system.
  */
 export const TimelineSummaryCards = ({ tasks = [], projects = [] }) => {
   const stats = useMemo(() => {
@@ -53,56 +53,80 @@ export const TimelineSummaryCards = ({ tasks = [], projects = [] }) => {
         label: "Active Projects",
         value: String(activeProjectsCount).padStart(2, "0"),
         subtext: `${projects.length} total registered initiatives`,
+        badge: null,
         icon: Zap,
-        color: "bg-indigo-50 text-primary",
+        iconBoxClass: "bg-[#eff6ff] border-[#dbeafe] text-[#3f96fd]",
       },
       {
         label: "Deliverables Completed",
         value: `${completedTasksCount} / ${totalTasksCount}`,
-        subtext: `${completionRate}% total completion rate`,
+        subtext: "Overall deliverable progress",
+        badge: `${completionRate}% done`,
+        badgeClass: "bg-[#dcfce7] text-[#059669]",
         icon: CheckCircle2,
-        color: "bg-emerald-50 text-emerald-600",
+        iconBoxClass: "bg-[#ecfdf5] border-[#d1fae5] text-[#10b981]",
       },
       {
         label: "Due Next 7 Days",
         value: String(upcomingCount).padStart(2, "0"),
-        subtext: upcomingCount > 0 ? "Upcoming milestone deadlines" : "No urgent deadlines this week",
+        subtext:
+          upcomingCount > 0
+            ? "Upcoming milestone deadlines"
+            : "No urgent deadlines this week",
+        badge: null,
         icon: Flag,
-        color: "bg-purple-50 text-purple-600",
+        iconBoxClass: "bg-[#f5f3ff] border-[#ede9fe] text-[#8b5cf6]",
       },
       {
         label: "Tasks In Progress",
         value: String(inProgressCount).padStart(2, "0"),
         subtext: "Currently in active development",
+        badge: null,
         icon: Clock,
-        color: "bg-cyan-50 text-cyan-600",
+        iconBoxClass: "bg-[#ecfeff] border-[#cffafe] text-[#06b6d4]",
       },
     ];
   }, [tasks, projects]);
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      {stats.map((s, idx) => {
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
+      {stats.map((s) => {
         const Icon = s.icon;
         return (
-          <Card key={s.label || s.title || idx} hover className="p-5 flex items-center gap-4">
-            <div
-              className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${s.color}`}
-            >
-              <Icon size={20} />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider truncate">
+          <div
+            key={s.label}
+            className="group bg-white rounded-2xl border border-slate-200/90 p-5 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5 transition-all duration-150 hover:border-slate-300/90"
+          >
+            {/* Top Row: Uppercase Label + Top-Right Tinted Tactile Icon Box */}
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase truncate">
                 {s.label}
               </p>
-              <p className="text-xl font-extrabold text-slate-900 mt-0.5">
-                {s.value}
-              </p>
-              <p className="text-[11px] text-slate-500 font-medium truncate">
-                {s.subtext}
-              </p>
+              <div
+                className={`w-10 h-10 rounded-[10px] border shadow-xs flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105 ${s.iconBoxClass}`}
+                aria-hidden="true"
+              >
+                <Icon size={18} strokeWidth={2} />
+              </div>
             </div>
-          </Card>
+
+            {/* Middle Row: Bold Metric */}
+            <p className="text-[26px] font-bold tracking-tight text-slate-900 leading-tight tabular-nums">
+              {s.value}
+            </p>
+
+            {/* Bottom Row: Descriptor + Optional Status Pill */}
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <p className="text-xs text-slate-500 truncate">{s.subtext}</p>
+              {s.badge && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-medium shrink-0 tabular-nums whitespace-nowrap ${s.badgeClass}`}
+                >
+                  {s.badge}
+                </span>
+              )}
+            </div>
+          </div>
         );
       })}
     </div>

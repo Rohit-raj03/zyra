@@ -37,7 +37,7 @@ export const DuplicateFileModal = ({ prompt, onResolve }) => {
           <button
             type="button"
             onClick={() => onResolve("keep_both")}
-            className="w-full p-3 rounded-2xl border border-slate-200 hover:border-primary/40 hover:bg-indigo-50/40 flex items-start gap-3 text-left transition-all cursor-pointer"
+            className="w-full p-3 rounded-lg border border-slate-200 hover:border-primary/40 hover:bg-indigo-50/40 flex items-start gap-3 text-left transition-all cursor-pointer"
           >
             <Copy size={16} className="text-primary mt-0.5 shrink-0" />
             <div>
@@ -51,7 +51,7 @@ export const DuplicateFileModal = ({ prompt, onResolve }) => {
           <button
             type="button"
             onClick={() => onResolve("replace")}
-            className="w-full p-3 rounded-2xl border border-slate-200 hover:border-primary/40 hover:bg-indigo-50/40 flex items-start gap-3 text-left transition-all cursor-pointer"
+            className="w-full p-3 rounded-lg border border-slate-200 hover:border-primary/40 hover:bg-indigo-50/40 flex items-start gap-3 text-left transition-all cursor-pointer"
           >
             <RefreshCw size={16} className="text-emerald-600 mt-0.5 shrink-0" />
             <div>
@@ -67,7 +67,7 @@ export const DuplicateFileModal = ({ prompt, onResolve }) => {
           <button
             type="button"
             onClick={() => onResolve("skip")}
-            className="w-full p-3 rounded-2xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 flex items-start gap-3 text-left transition-all cursor-pointer"
+            className="w-full p-3 rounded-lg border border-slate-200 hover:border-slate-300 hover:bg-slate-50 flex items-start gap-3 text-left transition-all cursor-pointer"
           >
             <SkipForward size={16} className="text-slate-500 mt-0.5 shrink-0" />
             <div>

@@ -293,9 +293,13 @@ export const ScheduleRightRail = ({
                       />
                     ))
                   ) : (
-                    <div className="w-7 h-7 rounded-full bg-white text-primary font-bold text-[11px] flex items-center justify-center ring-2 ring-white/30">
-                      {(user?.name || "ME").slice(0, 2).toUpperCase()}
-                    </div>
+                    <Avatar
+                      src={primaryTask.creator?.avatar || user?.avatar}
+                      name={primaryTask.creator?.name || user?.name}
+                      email={primaryTask.creator?.email || user?.email}
+                      size="sm"
+                      className="w-7 h-7 ring-2 ring-white/30"
+                    />
                   )}
                 </div>
 

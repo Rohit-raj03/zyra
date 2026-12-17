@@ -9,6 +9,10 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Button } from "../../../shared/components/ui/Button.jsx";
+import { SegmentedTabs } from "../../../shared/components/ui/SegmentedTabs.jsx";
+
+const SELECT_FIELD_CLASS =
+  "w-full h-10 px-3.5 text-xs sm:text-sm font-medium text-slate-700 bg-slate-50 border border-slate-200/90 rounded-xl transition-colors focus:bg-white focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary/15 cursor-pointer";
 
 /**
  * Feature Component: TimelineHeader
@@ -40,46 +44,51 @@ export const TimelineHeader = ({
     Boolean(filters.search);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {/* Top Header Row */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         {/* Left: Title & Date Range Navigation */}
         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
-              Timeline & Schedule
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              Timeline &amp; Schedule
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
               Project roadmap, deliverable tracks, and Gantt milestone schedule
             </p>
           </div>
 
           {/* Date Range Navigator */}
-          <div className="flex items-center gap-1 bg-white p-1 rounded-2xl border border-slate-200/80 shadow-2xs">
+          <div className="inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.04)]">
             <button
+              type="button"
               onClick={onPrev}
               title="Previous period"
-              className="p-1.5 rounded-xl hover:bg-slate-50 text-slate-500 hover:text-slate-900 transition-colors"
+              aria-label="Previous period"
+              className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-100/80 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
             >
               <ChevronLeft size={16} />
             </button>
 
-            <span className="text-xs font-bold text-slate-700 px-2.5 flex items-center gap-1.5 min-w-32 justify-center">
-              <Calendar size={13} className="text-primary" />
-              {rangeTitle}
+            <span className="text-xs font-bold text-slate-700 px-2.5 flex items-center gap-1.5 min-w-32 justify-center tabular-nums whitespace-nowrap">
+              <Calendar size={13} className="text-primary shrink-0" />
+              <span>{rangeTitle}</span>
             </span>
 
             <button
+              type="button"
               onClick={onNext}
               title="Next period"
-              className="p-1.5 rounded-xl hover:bg-slate-50 text-slate-500 hover:text-slate-900 transition-colors"
+              aria-label="Next period"
+              className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-100/80 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
             >
               <ChevronRight size={16} />
             </button>
 
             <button
+              type="button"
               onClick={onToday}
-              className="text-[11px] font-bold text-primary hover:bg-indigo-50 px-2 py-1 rounded-xl transition-colors ml-0.5"
+              className="h-8 px-2.5 text-xs font-semibold text-primary hover:bg-primary-light rounded-lg transition-colors ml-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
             >
               Today
             </button>
@@ -88,75 +97,72 @@ export const TimelineHeader = ({
 
         {/* Right: Scale switcher, Filter toggle & CTA */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* View Scale Switcher Pills */}
-          <div className="flex items-center gap-1 p-1 bg-white rounded-full border border-slate-200/80 shadow-2xs">
-            {modes.map((mode) => (
-              <button
-                key={mode}
-                onClick={() => onViewModeChange?.(mode)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                  viewMode === mode
-                    ? "bg-primary text-white shadow-xs"
-                    : "text-slate-500 hover:text-slate-900"
-                }`}
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
+          {/* View Scale Switcher (Synced with Dashboard SegmentedTabs) */}
+          <SegmentedTabs
+            tabs={modes}
+            activeTab={viewMode}
+            onChange={onViewModeChange}
+            ariaLabel="Timeline view scale"
+          />
 
           {/* Filter Toggle Button */}
           <button
+            type="button"
             onClick={() => setShowFilters((prev) => !prev)}
-            className={`p-2.5 bg-white border rounded-2xl transition-all relative shadow-2xs ${
-              showFilters || hasActiveFilters
-                ? "border-indigo-300 text-primary bg-indigo-50/40"
-                : "border-slate-200/80 text-slate-600 hover:bg-slate-50"
-            }`}
+            aria-label="Toggle filters"
+            aria-expanded={showFilters}
             title="Toggle filters"
+            className={`w-10 h-10 rounded-xl border flex items-center justify-center transition-all relative cursor-pointer shrink-0 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.04)] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${
+              showFilters || hasActiveFilters
+                ? "border-primary/40 bg-primary-light/70 text-primary"
+                : "bg-white border-slate-200/90 text-slate-600 hover:border-primary/30 hover:text-primary"
+            }`}
           >
             <Filter size={16} />
             {hasActiveFilters && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-primary" />
+              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-primary" />
             )}
           </button>
 
-          {/* Add Milestone / Task CTA */}
+          {/* Add Milestone / Task CTA (Shared Button) */}
           <Button
+            variant="primary"
+            size="md"
+            leftIcon={Plus}
             onClick={onAddTask}
-            className="rounded-full bg-linear-to-r from-primary to-blue-600 text-white shadow-md shadow-indigo-200 flex items-center gap-1.5 px-4 py-2 text-xs font-semibold hover:shadow-lg transition-all"
           >
-            <Plus size={15} />
-            <span>Add Milestone</span>
+            Add Milestone
           </Button>
         </div>
       </div>
 
       {/* Expandable Filter Controls Bar */}
       {showFilters && (
-        <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="p-3.5 sm:p-4 bg-white rounded-2xl border border-slate-200/90 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.04)] animate-in fade-in slide-in-from-top-2 duration-150">
           <div className="flex flex-wrap items-center gap-3">
             {/* Search Input */}
-            <div className="relative flex-1 min-w-44">
+            <div className="relative flex-1 min-w-48">
               <Search
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                size={15}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                aria-hidden="true"
               />
               <input
                 type="text"
                 value={filters.search}
                 onChange={(e) => onFilterChange?.("search", e.target.value)}
                 placeholder="Search tasks by name or tag..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="w-full h-10 pl-10 pr-3.5 text-xs sm:text-sm bg-slate-50 border border-slate-200/90 rounded-xl text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary/15"
               />
             </div>
 
             {/* Filter by Project */}
-            <div className="min-w-36">
+            <div className="min-w-40 flex-1 sm:flex-initial">
               <select
+                aria-label="Filter by project"
                 value={filters.project}
                 onChange={(e) => onFilterChange?.("project", e.target.value)}
-                className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className={SELECT_FIELD_CLASS}
               >
                 <option value="ALL">All Projects</option>
                 {projects.map((p) => (
@@ -168,11 +174,12 @@ export const TimelineHeader = ({
             </div>
 
             {/* Filter by Status */}
-            <div className="min-w-32">
+            <div className="min-w-36 flex-1 sm:flex-initial">
               <select
+                aria-label="Filter by status"
                 value={filters.status}
                 onChange={(e) => onFilterChange?.("status", e.target.value)}
-                className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className={SELECT_FIELD_CLASS}
               >
                 <option value="ALL">All Statuses</option>
                 <option value="TODO">To Do</option>
@@ -183,11 +190,12 @@ export const TimelineHeader = ({
             </div>
 
             {/* Filter by Priority */}
-            <div className="min-w-30">
+            <div className="min-w-36 flex-1 sm:flex-initial">
               <select
+                aria-label="Filter by priority"
                 value={filters.priority}
                 onChange={(e) => onFilterChange?.("priority", e.target.value)}
-                className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className={SELECT_FIELD_CLASS}
               >
                 <option value="ALL">All Priorities</option>
                 <option value="LOW">Low</option>
@@ -199,13 +207,15 @@ export const TimelineHeader = ({
 
             {/* Reset Filters */}
             {hasActiveFilters && (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
+                leftIcon={RotateCcw}
                 onClick={onResetFilters}
-                className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors"
+                className="h-10 px-3 rounded-xl text-slate-600"
               >
-                <RotateCcw size={13} />
-                <span>Reset</span>
-              </button>
+                Reset
+              </Button>
             )}
           </div>
         </div>

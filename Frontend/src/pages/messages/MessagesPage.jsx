@@ -1,8 +1,9 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import { ChatSidebar } from "../../features/messages/components/ChatSidebar.jsx";
 import { ChatWindow } from "../../features/messages/components/ChatWindow.jsx";
 import { ChatUserProfile } from "../../features/messages/components/ChatUserProfile.jsx";
 import { messageService } from "../../features/messages/services/message.service.js";
+import { onSocketEvent } from "../../shared/services/socket.service.js";
 import { showToast } from "../../shared/utils/toast.js";
 
 /**
@@ -21,6 +22,22 @@ export const MessagesPage = () => {
     setIsMobileThreadView(true);
   }, []);
 
+  const handleChannelUpdated = useCallback((updatedChannel) => {
+    if (!updatedChannel?.id) return;
+    setActiveChat((prev) =>
+      prev?.type === "channel" && String(prev.id) === String(updatedChannel.id)
+        ? { ...prev, ...updatedChannel }
+        : prev,
+    );
+  }, []);
+
+  useEffect(() => {
+    const unsub = onSocketEvent("channel:updated", ({ channel }) => {
+      if (channel?.id) handleChannelUpdated(channel);
+    });
+    return () => unsub();
+  }, [handleChannelUpdated]);
+
   const handleToggleMute = async (nextMuted) => {
     if (!activeChat?.id) return;
     try {
@@ -37,7 +54,7 @@ export const MessagesPage = () => {
   };
 
   return (
-    <div className="h-[calc(100vh-8.5rem)] flex gap-6 overflow-hidden max-w-7xl mx-auto">
+    <div className="h-[calc(100vh-8rem)] flex gap-4 lg:gap-5 overflow-hidden max-w-7xl mx-auto">
       <div
         className={`w-full md:w-auto h-full ${
           isMobileThreadView ? "hidden md:block" : "block"
@@ -53,6 +70,7 @@ export const MessagesPage = () => {
       >
         <ChatWindow
           activeChat={activeChat}
+          isVisible={isMobileThreadView}
           onToggleProfile={() => setShowProfile((prev) => !prev)}
           onBack={() => setIsMobileThreadView(false)}
           onThreadMetaLoaded={setThreadMeta}
@@ -66,6 +84,7 @@ export const MessagesPage = () => {
             sharedFiles={threadMeta.sharedFiles}
             muted={threadMeta.muted}
             onToggleMute={handleToggleMute}
+            onChannelUpdated={handleChannelUpdated}
             onClose={() => setShowProfile(false)}
           />
         </div>
@@ -82,6 +101,7 @@ export const MessagesPage = () => {
               sharedFiles={threadMeta.sharedFiles}
               muted={threadMeta.muted}
               onToggleMute={handleToggleMute}
+              onChannelUpdated={handleChannelUpdated}
               onClose={() => setShowProfile(false)}
             />
           </div>

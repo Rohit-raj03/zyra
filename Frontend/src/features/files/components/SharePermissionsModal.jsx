@@ -355,7 +355,7 @@ export const SharePermissionsModal = ({ resource, onClose, onSaved }) => {
               <select
                 value={visibility}
                 onChange={(e) => setVisibility(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+                className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 {projectId && (
                   <option value="project_members">All Project Members</option>
@@ -412,7 +412,7 @@ export const SharePermissionsModal = ({ resource, onClose, onSaved }) => {
                       ? "Search project members by name, email, or role to add..."
                       : "Search team members by name, email, or username to add..."
                   }
-                  className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 text-xs bg-white placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary shadow-2xs"
+                  className="w-full pl-9 pr-8 py-2 rounded-lg border border-slate-200 text-xs bg-white placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary shadow-2xs"
                 />
                 {memberSearch && (
                   <button

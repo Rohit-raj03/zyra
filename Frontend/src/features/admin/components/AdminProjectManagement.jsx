@@ -6,6 +6,7 @@ import { ROUTES } from "../../../shared/constants/routes.js";
 import { AdminConfirmationModal } from "./AdminConfirmationModal.jsx";
 import { formatDate } from "../../../shared/utils/formatDate.js";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";
+import { Button } from "../../../shared/components/ui/Button.jsx";
 
 const canManageProjectOnClient = (project, user) => {
   if (!user) return true; // Preserve default admin standalone usage
@@ -82,13 +83,16 @@ export const AdminProjectManagement = ({
         </div>
 
         {onOpenCreateProject && (
-          <button
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            leftIcon={Plus}
             onClick={onOpenCreateProject}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all self-start sm:self-auto"
+            className="self-start sm:self-auto"
           >
-            <Plus size={15} />
-            <span>Create Project</span>
-          </button>
+            Create Project
+          </Button>
         )}
       </div>
 
@@ -104,7 +108,7 @@ export const AdminProjectManagement = ({
             placeholder="Search projects by name, category, or scope..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full pl-9 pr-4 py-2 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
           />
         </div>
 
@@ -124,7 +128,7 @@ export const AdminProjectManagement = ({
                 <button
                   key={st}
                   onClick={() => setStatusFilter(st)}
-                  className={`px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap ${
                     statusFilter === st
                       ? "bg-primary text-white shadow-xs"
                       : "bg-slate-100 hover:bg-slate-200 text-slate-600"

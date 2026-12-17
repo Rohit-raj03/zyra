@@ -46,7 +46,7 @@ export const DriveSidebar = ({
             type="button"
             disabled={!canUploadHere}
             onClick={onUploadClick}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Upload size={15} />
             <span>Upload Files</span>
@@ -56,7 +56,7 @@ export const DriveSidebar = ({
             type="button"
             disabled={!canCreateHere}
             onClick={onNewFolder}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/80 text-xs font-bold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/80 text-xs font-bold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus size={15} />
             <span>Create Folder</span>
@@ -74,7 +74,7 @@ export const DriveSidebar = ({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectView(item.id)}
-                className={`shrink-0 lg:w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all cursor-pointer ${
+                className={`shrink-0 lg:w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   isActive
                     ? "bg-primary/10 text-primary font-bold"
                     : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
@@ -111,7 +111,7 @@ export const DriveSidebar = ({
                   key={pid}
                   type="button"
                   onClick={() => onSelectProject(pid)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition-all cursor-pointer ${
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-xs transition-all cursor-pointer ${
                     isSelected
                       ? "bg-indigo-50 text-primary font-bold"
                       : "text-slate-600 hover:bg-slate-50 font-medium"

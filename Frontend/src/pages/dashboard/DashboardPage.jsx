@@ -135,7 +135,6 @@ export const DashboardPage = () => {
 
         <DashboardWeatherClock />
       </div>
-
       {/* Non-blocking API Error Alert */}
       {dashboardError && !dashboardData && (
         <InlineAlert

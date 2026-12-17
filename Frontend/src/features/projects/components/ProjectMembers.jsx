@@ -270,7 +270,7 @@ export const ProjectMembers = ({
               placeholder="Search members..."
               value={memberSearchQuery}
               onChange={(e) => setMemberSearchQuery(e.target.value)}
-              className="pl-9 pr-4 py-2.5 rounded-2xl border border-slate-200 text-xs font-medium bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all shadow-xs"
+              className="pl-9 pr-4 py-2.5 rounded-lg border border-slate-200 text-xs font-medium bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all shadow-xs"
             />
           </div>
 
@@ -283,7 +283,7 @@ export const ProjectMembers = ({
                 setAddError("");
                 setSelectedUsersToAdd([]);
               }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all cursor-pointer"
             >
               <UserPlus size={16} />
               <span>Add Member</span>
@@ -364,7 +364,7 @@ export const ProjectMembers = ({
               <select
                 value={newMemberRole}
                 onChange={(e) => setNewMemberRole(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white text-slate-800 focus:ring-2 focus:ring-primary"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold bg-white text-slate-800 focus:ring-2 focus:ring-primary"
               >
                 {ACCESS_ROLES.map((r) => (
                   <option key={r} value={r}>
@@ -384,7 +384,7 @@ export const ProjectMembers = ({
                 setIsAddModalOpen(false);
                 setSelectedUsersToAdd([]);
               }}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -392,7 +392,7 @@ export const ProjectMembers = ({
               type="button"
               onClick={handleAddMemberSubmit}
               disabled={selectedUsersToAdd.length === 0 || isSubmitting}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? (
                 <>
@@ -494,7 +494,7 @@ export const ProjectMembers = ({
                         type="button"
                         onClick={() => startEditMember(member)}
                         title={`Edit roles for ${member.name}`}
-                        className="p-1.5 text-slate-400 hover:text-primary hover:bg-indigo-50 rounded-xl transition-all cursor-pointer"
+                        className="p-1.5 text-slate-400 hover:text-primary hover:bg-indigo-50 rounded-lg transition-all cursor-pointer"
                         aria-label={`Edit roles for ${member.name}`}
                       >
                         <Pencil size={13} />

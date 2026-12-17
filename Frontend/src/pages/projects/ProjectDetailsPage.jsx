@@ -194,7 +194,7 @@ export const ProjectDetailsPage = () => {
         </p>
         <Link
           to={ROUTES.PROJECTS}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-primary text-white text-xs font-bold hover:bg-primary-hover transition-colors"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary-hover transition-colors"
         >
           <ArrowLeft size={14} />
           <span>Back to Projects</span>
@@ -309,7 +309,7 @@ export const ProjectDetailsPage = () => {
             {canManageProject && (
               <button
                 onClick={() => setIsEditProjectOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all shadow-xs cursor-pointer"
                 title="Edit project scope and information"
               >
                 <Edit3 size={14} />
@@ -319,7 +319,7 @@ export const ProjectDetailsPage = () => {
             {canDeleteProject && (
               <button
                 onClick={() => setIsDeleteModalOpen(true)}
-                className="p-2 rounded-2xl border border-slate-200 hover:border-rose-200 hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-all shadow-xs cursor-pointer"
+                className="p-2 rounded-lg border border-slate-200 hover:border-rose-200 hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-all shadow-xs cursor-pointer"
                 title="Delete project"
               >
                 <Trash2 size={15} />
@@ -327,11 +327,13 @@ export const ProjectDetailsPage = () => {
             )}
             {canAddTask && (
               <Button
+                type="button"
+                variant="primary"
+                size="md"
+                leftIcon={Plus}
                 onClick={() => setIsCreateTaskOpen(true)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all cursor-pointer"
               >
-                <Plus size={16} />
-                <span>Add Task</span>
+                Add Task
               </Button>
             )}
           </div>

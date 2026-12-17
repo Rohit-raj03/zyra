@@ -152,7 +152,7 @@ export const AdminSidebar = ({
                     key={item.id}
                     type="button"
                     onClick={() => onSelectTab(item.id)}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
                       isActive
                         ? "bg-primary text-white shadow-sm shadow-indigo-200"
                         : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
@@ -189,7 +189,7 @@ export const AdminSidebar = ({
       <div className="pt-4 border-t border-slate-100 space-y-2.5">
         <Link
           to={ROUTES.DASHBOARD}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-primary transition-colors"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-primary transition-colors"
         >
           <ArrowLeft size={14} />
           <span>Back to ZYRA Workspace</span>

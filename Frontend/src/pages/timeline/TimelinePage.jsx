@@ -6,9 +6,11 @@ import { TimelineSummaryCards } from "../../features/timeline/components/Timelin
 import { TimelineCalendarGrid } from "../../features/timeline/components/TimelineCalendarGrid.jsx";
 import { useProjects } from "../../features/projects/hooks/useProjects.js";
 import { useTasks } from "../../features/tasks/hooks/useTasks.js";
+import { taskService } from "../../features/tasks/services/task.service.js";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
 import { getPersonalizedDashboardTasks } from "../../features/tasks/utils/taskHelpers.js";
 import { Modal } from "../../shared/components/ui/Modal.jsx";
+import { SegmentedTabs } from "../../shared/components/ui/SegmentedTabs.jsx";
 import { TaskDetails } from "../../features/tasks/components/TaskDetails.jsx";
 import { CreateTaskModal } from "../../features/tasks/components/CreateTaskModal.jsx";
 import { ROUTES } from "../../shared/constants/routes.js";
@@ -47,6 +49,8 @@ export const TimelinePage = () => {
   // Filter State (onlyMine defaults to true for personalized schedule focus)
   const { user } = useAuth();
   const [onlyMine, setOnlyMine] = useState(true);
+  const [projectScopeTasks, setProjectScopeTasks] = useState(null);
+  const [projectScopeLoading, setProjectScopeLoading] = useState(false);
   const [filters, setFilters] = useState({
     project: "ALL",
     status: "ALL",
@@ -63,6 +67,29 @@ export const TimelinePage = () => {
     fetchProjects?.().catch(() => {});
     fetchTasks?.().catch(() => {});
   }, [fetchProjects, fetchTasks]);
+
+  // Fetch full project-scoped tasks when switching to "My Projects" tab
+  useEffect(() => {
+    if (onlyMine || projectScopeTasks !== null) return;
+    let cancelled = false;
+    setProjectScopeLoading(true);
+    taskService
+      .getTasks({ scope: "projects" })
+      .then((res) => {
+        if (!cancelled) {
+          setProjectScopeTasks(res?.tasks || res?.data || []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setProjectScopeTasks([]);
+      })
+      .finally(() => {
+        if (!cancelled) setProjectScopeLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [onlyMine, projectScopeTasks]);
 
   // Compute active range title for header
   const { rangeTitle } = useMemo(() => {
@@ -100,9 +127,9 @@ export const TimelinePage = () => {
   };
 
   const scopedTasks = useMemo(() => {
-    if (!onlyMine) return allTasks;
+    if (!onlyMine) return projectScopeTasks ?? allTasks;
     return getPersonalizedDashboardTasks(allTasks, user);
-  }, [allTasks, onlyMine, user]);
+  }, [allTasks, projectScopeTasks, onlyMine, user]);
 
   // Apply filters to tasks
   const filteredTasks = useMemo(() => {
@@ -179,12 +206,17 @@ export const TimelinePage = () => {
     }
   };
 
-  const isLoading = (projectsLoading || tasksLoading) && allTasks.length === 0;
+  const isLoading =
+    ((projectsLoading || tasksLoading) && allTasks.length === 0) ||
+    (!onlyMine && projectScopeLoading);
   const currentError = projectsError || tasksError;
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* 1. Header with View Controls, Navigation, and Filters */}
+    <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto pb-12">
+      {/* 1. Sprint KPI Overview Cards at Top */}
+      <TimelineSummaryCards tasks={scopedTasks} projects={projects} />
+
+      {/* 2. Header with View Controls, Navigation, and Filters (Below Cards) */}
       <TimelineHeader
         rangeTitle={rangeTitle}
         viewMode={viewMode}
@@ -199,39 +231,25 @@ export const TimelinePage = () => {
         onAddTask={() => setIsCreateOpen(true)}
       />
 
-      {/* Schedule Visibility Scope Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-4 py-2.5 rounded-2xl border border-slate-100 shadow-2xs">
-        <span className="text-xs font-semibold text-slate-500">
+      {/* 3. Schedule Visibility Scope Bar (My Tasks / My Projects) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 rounded-2xl border border-slate-200/90 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.04)]">
+        <span className="text-xs font-medium text-slate-500">
           {onlyMine
-            ? "Showing deadlines & schedules for tasks assigned to or created by you."
-            : "Showing deadlines across your accessible projects."}
+            ? "Showing deadlines & timeline for tasks assigned to or created by you."
+            : "Showing all tasks across projects you belong to."}
         </span>
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setOnlyMine(true)}
-            className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-              onlyMine ? "bg-white text-slate-900 shadow-2xs font-bold" : "text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            My Schedule
-          </button>
-          <button
-            type="button"
-            onClick={() => setOnlyMine(false)}
-            className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-              !onlyMine ? "bg-white text-slate-900 shadow-2xs font-bold" : "text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            My Projects
-          </button>
-        </div>
+        <SegmentedTabs
+          ariaLabel="Schedule visibility scope"
+          activeTab={onlyMine ? "mine" : "projects"}
+          onChange={(tabId) => setOnlyMine(tabId === "mine")}
+          tabs={[
+            { id: "mine", label: "My Tasks" },
+            { id: "projects", label: "My Projects" },
+          ]}
+        />
       </div>
 
-      {/* 2. Sprint KPI Overview Cards with Real Metrics */}
-      <TimelineSummaryCards tasks={scopedTasks} projects={projects} />
-
-      {/* 3. Gantt Milestone & Track Schedule Grid */}
+      {/* 4. Jira-Style Gantt Milestone & Track Schedule Grid */}
       <TimelineCalendarGrid
         tasks={filteredTasks}
         projects={projects}
@@ -252,8 +270,9 @@ export const TimelinePage = () => {
             <span className="truncate">Task Details</span>
             {selectedTask && (
               <button
+                type="button"
                 onClick={handleOpenFullPage}
-                className="inline-flex items-center gap-1 text-xs text-primary hover:text-indigo-700 font-semibold px-2 py-1 rounded-lg hover:bg-indigo-50 transition-colors"
+                className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary-hover font-semibold px-2 py-1 rounded-lg hover:bg-primary-light transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
                 title="Open in full dedicated page"
               >
                 <span>Full Page</span>

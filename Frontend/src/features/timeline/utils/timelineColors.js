@@ -7,15 +7,15 @@
  * WCAG accessible text contrast.
  */
 
-export const DEFAULT_PROJECT_COLOR = "#4361EE";
-export const STANDALONE_TASK_COLOR = "#6366F1";
+export const DEFAULT_PROJECT_COLOR = "#3f96fd";
+export const STANDALONE_TASK_COLOR = "#64748b";
 
 /**
  * Safely parse a hex color into { r, g, b } integers.
  */
 export function hexToRgb(hex) {
   if (!hex || typeof hex !== "string") {
-    return { r: 67, g: 97, b: 238 }; // Default #4361EE
+    return { r: 63, g: 150, b: 253 }; // Default #3f96fd
   }
 
   let clean = hex.replace("#", "").trim();
@@ -29,7 +29,7 @@ export function hexToRgb(hex) {
   }
 
   if (clean.length < 6) {
-    return { r: 67, g: 97, b: 238 };
+    return { r: 63, g: 150, b: 253 };
   }
 
   const r = parseInt(clean.substring(0, 2), 16);
@@ -37,9 +37,9 @@ export function hexToRgb(hex) {
   const b = parseInt(clean.substring(4, 6), 16);
 
   return {
-    r: isNaN(r) ? 67 : r,
-    g: isNaN(g) ? 97 : g,
-    b: isNaN(b) ? 238 : b,
+    r: isNaN(r) ? 63 : r,
+    g: isNaN(g) ? 150 : g,
+    b: isNaN(b) ? 253 : b,
   };
 }
 

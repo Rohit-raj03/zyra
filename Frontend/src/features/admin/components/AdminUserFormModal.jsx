@@ -62,7 +62,7 @@ export const AdminUserFormModal = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
           >
             <X size={16} />
           </button>
@@ -87,7 +87,7 @@ export const AdminUserFormModal = ({
                 placeholder="e.g. Vikram Joshi"
                 value={formData.name || ""}
                 onChange={(e) => onFieldChange("name", e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
@@ -101,7 +101,7 @@ export const AdminUserFormModal = ({
                 placeholder="e.g. vikramj"
                 value={formData.username || ""}
                 onChange={(e) => onFieldChange("username", e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>
           </div>
@@ -118,7 +118,7 @@ export const AdminUserFormModal = ({
                 placeholder="e.g. vikram@cloudagentra.com"
                 value={formData.email || ""}
                 onChange={(e) => onFieldChange("email", e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
@@ -131,7 +131,7 @@ export const AdminUserFormModal = ({
                   required
                   value={formData.role || "Member"}
                   onChange={(e) => onFieldChange("role", e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white font-medium focus:outline-none focus:ring-2 focus:ring-primary/20"
                 >
                   <option value="Admin">Admin</option>
                   <option value="Manager">Manager</option>
@@ -143,7 +143,7 @@ export const AdminUserFormModal = ({
                   readOnly
                   disabled
                   value="Member (Admin Controlled)"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 font-medium cursor-not-allowed"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-500 font-medium cursor-not-allowed"
                 />
               )}
             </div>
@@ -158,7 +158,7 @@ export const AdminUserFormModal = ({
               placeholder="e.g. Frontend Squad Lead, QA Coordinator"
               value={formData.responsibility || ""}
               onChange={(e) => onFieldChange("responsibility", e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
@@ -172,7 +172,7 @@ export const AdminUserFormModal = ({
                 required
                 value={formData.department || ""}
                 onChange={handleDepartmentChange}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white font-medium focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
                 <option value="" disabled>
                   -- Select Department --
@@ -194,7 +194,7 @@ export const AdminUserFormModal = ({
                 disabled={!formData.department}
                 value={formData.jobTitle || ""}
                 onChange={(e) => onFieldChange("jobTitle", e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white font-medium focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
               >
                 <option value="" disabled>
                   {formData.department
@@ -226,7 +226,7 @@ export const AdminUserFormModal = ({
                     onFieldChange("phone", e.target.value);
                     onFieldChange("phoneNumber", e.target.value);
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
 
@@ -237,7 +237,7 @@ export const AdminUserFormModal = ({
                   placeholder="e.g. Remote, Bengaluru, New York"
                   value={formData.location ?? ""}
                   onChange={(e) => onFieldChange("location", e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
             </div>
@@ -248,14 +248,14 @@ export const AdminUserFormModal = ({
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 py-2 rounded-lg border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="px-5 py-2 rounded-lg bg-primary hover:bg-primary-hover text-white font-bold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <>

@@ -163,7 +163,7 @@ export const AdminRolesPermissions = ({ permissions, onUpdatePermission }) => {
                             type="button"
                             disabled={isAdminRole}
                             onClick={() => onUpdatePermission(role, perm.key, !isEnabled)}
-                            className={`w-9 h-9 rounded-xl inline-flex items-center justify-center transition-all ${
+                            className={`w-9 h-9 rounded-lg inline-flex items-center justify-center transition-all ${
                               isEnabled
                                 ? 'bg-emerald-50 text-emerald-600 border border-emerald-200 shadow-xs'
                                 : 'bg-slate-100 text-slate-400 hover:bg-slate-200'

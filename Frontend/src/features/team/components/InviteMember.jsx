@@ -37,7 +37,7 @@ export const InviteMember = ({ onInvite, onCancel }) => {
         <select
           value={role}
           onChange={(e) => setRole(e.target.value)}
-          className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+          className="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-sm bg-white"
         >
           <option value="Member">Member</option>
           <option value="Product Lead">Product Lead</option>

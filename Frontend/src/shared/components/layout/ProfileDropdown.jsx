@@ -3,8 +3,6 @@ import {
   ChevronDown,
   ChevronRight,
   LogOut,
-  MinusCircle,
-  Moon,
   Settings,
   Shield,
   User,
@@ -12,6 +10,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "../../constants/routes.js";
 import { Avatar } from "../ui/Avatar.jsx";
+import { PresenceIndicator } from "../ui/PresenceIndicator.jsx";
 import { useUserPresence } from "../../utils/presence.js";
 
 const ROLE_BADGE_STYLES = {
@@ -46,39 +45,6 @@ const PRESENCE_OPTIONS = [
     showChevron: true,
   },
 ];
-
-const PresenceIndicator = ({ status, compact = false }) => {
-  if (status === "idle") {
-    return (
-      <Moon
-        className={`${compact ? "w-3 h-3" : "w-3.5 h-3.5"} text-amber-500 fill-amber-500 shrink-0`}
-        aria-hidden="true"
-      />
-    );
-  }
-  if (status === "dnd") {
-    return (
-      <MinusCircle
-        className={`${compact ? "w-3 h-3" : "w-3.5 h-3.5"} text-rose-500 shrink-0`}
-        aria-hidden="true"
-      />
-    );
-  }
-  if (status === "invisible") {
-    return (
-      <span
-        className={`${compact ? "w-2.5 h-2.5" : "w-3 h-3"} rounded-full border-2 border-slate-400 bg-white shrink-0`}
-        aria-hidden="true"
-      />
-    );
-  }
-  return (
-    <span
-      className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"
-      aria-hidden="true"
-    />
-  );
-};
 
 /**
  * Header user profile dropdown with interactive presence status submenu.

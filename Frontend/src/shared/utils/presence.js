@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
+import { emitSocketEvent } from "../services/socket.service.js";
+import { SOCKET_EVENTS } from "../constants/socketEvents.js";
 
 export const PRESENCE_STORAGE_KEY = "agentrateam_user_presence";
 export const PRESENCE_CHANGE_EVENT = "agentrateam:presence-change";
@@ -36,6 +38,7 @@ export const setUserPresence = (status) => {
       new CustomEvent(PRESENCE_CHANGE_EVENT, { detail: nextStatus })
     );
   }
+  emitSocketEvent(SOCKET_EVENTS.PRESENCE_STATUS, { status: nextStatus });
   return nextStatus;
 };
 

@@ -94,13 +94,7 @@ export const Sidebar = ({ isOpen, onClose }) => {
     { label: "Schedule", icon: Calendar, to: ROUTES.TIMELINE },
     { label: "Tasks", icon: BookOpen, to: ROUTES.TASKS },
     { label: "Projects", icon: FolderKanban, to: ROUTES.PROJECTS },
-    {
-      label: "Messages",
-      icon: Send,
-      to: ROUTES.MESSAGES,
-      disabled: true,
-      badge: "Soon",
-    },
+    { label: "Messages", icon: Send, to: ROUTES.MESSAGES },
     { label: "Files", icon: FolderPlus, to: ROUTES.FILES },
   ];
 

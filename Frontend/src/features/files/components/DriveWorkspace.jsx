@@ -3,8 +3,6 @@ import {
   Search,
   Upload,
   FolderPlus,
-  LayoutGrid,
-  List,
   ChevronRight,
   Home,
   ArrowUpDown,
@@ -44,6 +42,7 @@ import { FileActivityModal } from "./FileActivityModal.jsx";
 const FilePreviewModal = React.lazy(() => import("./FilePreviewModal.jsx"));
 import { ConfirmationModal } from "../../../shared/components/ui/ConfirmationModal.jsx";
 import { Button } from "../../../shared/components/ui/Button.jsx";
+import { ViewToggle } from "../../../shared/components/ui/ViewToggle.jsx";
 import { showToast } from "../../../shared/utils/toast.js";
 
 const VIEW_TITLES = {
@@ -523,7 +522,7 @@ export const DriveWorkspace = ({
                       size="sm"
                       disabled={!canCreateFolderHere}
                       onClick={() => setIsNewFolderOpen(true)}
-                      className="rounded-2xl"
+                      className="rounded-lg"
                     >
                       <FolderPlus size={14} className="mr-1.5" />
                       New Folder
@@ -533,7 +532,7 @@ export const DriveWorkspace = ({
                       size="sm"
                       disabled={!canUploadHere}
                       onClick={() => fileInputRef.current?.click()}
-                      className="rounded-2xl"
+                      className="rounded-lg"
                     >
                       <Upload size={14} className="mr-1.5" />
                       Upload
@@ -544,39 +543,18 @@ export const DriveWorkspace = ({
                 <button
                   type="button"
                   onClick={() => setIsWorkspaceActivityOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
                   title="View document activity log"
                 >
                   <Activity size={14} className="text-slate-400" />
                   <span className="hidden sm:inline">Activity</span>
                 </button>
 
-                <div className="flex items-center bg-slate-100 p-1 rounded-2xl">
-                  <button
-                    type="button"
-                    onClick={() => setDisplayMode("grid")}
-                    className={`p-1.5 rounded-xl cursor-pointer transition-all ${
-                      displayMode === "grid"
-                        ? "bg-white text-primary shadow-xs"
-                        : "text-slate-500 hover:text-slate-800"
-                    }`}
-                    title="Grid view"
-                  >
-                    <LayoutGrid size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDisplayMode("list")}
-                    className={`p-1.5 rounded-xl cursor-pointer transition-all ${
-                      displayMode === "list"
-                        ? "bg-white text-primary shadow-xs"
-                        : "text-slate-500 hover:text-slate-800"
-                    }`}
-                    title="List view"
-                  >
-                    <List size={15} />
-                  </button>
-                </div>
+                <ViewToggle
+                  value={displayMode}
+                  onChange={setDisplayMode}
+                  ariaLabel="File display mode"
+                />
               </div>
             </div>
 
@@ -592,7 +570,7 @@ export const DriveWorkspace = ({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search files, folders, extensions, or projects..."
-                  className="w-full pl-9 pr-8 py-2 rounded-2xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full pl-9 pr-8 py-2 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
                 />
                 {search && (
                   <button
@@ -613,7 +591,7 @@ export const DriveWorkspace = ({
                     setPage(1);
                   }}
                   aria-label="Filter by file type"
-                  className="px-3 py-2 rounded-2xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   {FILE_TYPE_FILTERS.map((f) => (
                     <option key={f.id} value={f.id}>
@@ -626,7 +604,7 @@ export const DriveWorkspace = ({
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
                   aria-label="Sort files by"
-                  className="px-3 py-2 rounded-2xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   {SORT_OPTIONS.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -638,7 +616,7 @@ export const DriveWorkspace = ({
                 <button
                   type="button"
                   onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-                  className="px-3 py-2 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 cursor-pointer"
                   title="Toggle sort direction"
                 >
                   <ArrowUpDown size={13} />
@@ -662,7 +640,7 @@ export const DriveWorkspace = ({
                       null
                     )
                   }
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl hover:bg-slate-100 text-slate-600 font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-slate-100 text-slate-600 font-semibold cursor-pointer"
                 >
                   {fixedProjectId ? <FolderKanban size={13} /> : <Home size={13} />}
                   <span>
@@ -690,7 +668,7 @@ export const DriveWorkspace = ({
                             crumb.folderId || null
                           )
                         }
-                        className={`px-2.5 py-1 rounded-xl truncate max-w-44 ${
+                        className={`px-2.5 py-1 rounded-lg truncate max-w-44 ${
                           isLast
                             ? "bg-indigo-50 text-primary font-bold"
                             : "hover:bg-slate-100 text-slate-600 font-semibold cursor-pointer"
@@ -717,44 +695,46 @@ export const DriveWorkspace = ({
                     <button
                       type="button"
                       onClick={() => handleBulkAction("restore")}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <RotateCcw size={13} />
                       Restore Selected
                     </button>
-                    <button
+                    <Button
                       type="button"
+                      variant="danger"
+                      size="sm"
+                      leftIcon={Trash2}
                       onClick={() => handleBulkAction("permanent_delete")}
-                      className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <Trash2 size={13} />
                       Delete Forever
-                    </button>
+                    </Button>
                   </>
                 ) : (
                   <>
                     <button
                       type="button"
                       onClick={() => handleBulkAction("star")}
-                      className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Star size={13} className="text-amber-400" />
                       Star
                     </button>
-                    <button
+                    <Button
                       type="button"
+                      variant="danger"
+                      size="sm"
+                      leftIcon={Trash2}
                       onClick={() => handleBulkAction("trash")}
-                      className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <Trash2 size={13} />
                       Move to Trash
-                    </button>
+                    </Button>
                   </>
                 )}
                 <button
                   type="button"
                   onClick={() => setSelectedIds(new Set())}
-                  className="p-1.5 rounded-xl hover:bg-slate-800 cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-slate-800 cursor-pointer"
                   title="Clear selection"
                 >
                   <X size={14} />

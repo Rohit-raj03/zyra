@@ -118,14 +118,14 @@ export const TimelineTaskHoverCard = ({
         width: "340px",
         zIndex: 60,
       }}
-      className="bg-white/95 backdrop-blur-md rounded-2xl p-4.5 border border-slate-200/90 shadow-[0_20px_45px_-12px_rgba(15,23,42,0.18)] cursor-pointer select-none animate-in fade-in zoom-in-95 duration-150 transition-all hover:border-indigo-300"
+      className="bg-white/95 backdrop-blur-md rounded-2xl p-4.5 border border-slate-200/90 shadow-[0_20px_45px_-12px_rgba(15,23,42,0.18)] cursor-pointer select-none animate-in fade-in zoom-in-95 duration-150 transition-all hover:border-primary/40"
     >
       {/* Top Header: Project indicator + Status & Priority */}
       <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-100">
         <div className="flex items-center gap-1.5 min-w-0">
           <span
             className="w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs"
-            style={{ backgroundColor: colorTokens?.primary || "#4361EE" }}
+            style={{ backgroundColor: colorTokens?.primary || "#3f96fd" }}
           />
           <span
             className="text-xs font-bold text-slate-800 truncate"
@@ -152,7 +152,7 @@ export const TimelineTaskHoverCard = ({
       </div>
 
       {/* Task Title */}
-      <h4 className="font-bold text-sm text-slate-900 leading-snug hover:text-indigo-600 transition-colors line-clamp-2">
+      <h4 className="font-bold text-sm text-slate-900 leading-snug hover:text-primary transition-colors line-clamp-2">
         {task.title}
       </h4>
 
@@ -177,7 +177,7 @@ export const TimelineTaskHoverCard = ({
             className="h-full rounded-full transition-all duration-300"
             style={{
               width: `${progress}%`,
-              backgroundColor: colorTokens?.primary || "#4361EE",
+              backgroundColor: colorTokens?.primary || "#3f96fd",
             }}
           />
         </div>
@@ -243,7 +243,7 @@ export const TimelineTaskHoverCard = ({
       </div>
 
       {/* Hint Footer */}
-      <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100/60 text-[10px] text-indigo-600 font-medium">
+      <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100/60 text-[10px] text-primary font-medium">
         <span>Click to open full task details</span>
         <ExternalLink size={11} />
       </div>

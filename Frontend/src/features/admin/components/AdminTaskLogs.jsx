@@ -104,7 +104,7 @@ export const AdminTaskLogs = ({ projects = [] }) => {
               setSearchQuery(e.target.value);
               setPage(1);
             }}
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full pl-9 pr-4 py-2 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
           />
         </div>
 
@@ -116,7 +116,7 @@ export const AdminTaskLogs = ({ projects = [] }) => {
               setProjectFilter(e.target.value);
               setPage(1);
             }}
-            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-700 font-medium focus:ring-2 focus:ring-primary"
+            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 font-medium focus:ring-2 focus:ring-primary"
           >
             <option value="ALL">All Permitted Projects</option>
             {projects.map((p) => (
@@ -135,7 +135,7 @@ export const AdminTaskLogs = ({ projects = [] }) => {
               setActionFilter(e.target.value);
               setPage(1);
             }}
-            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-700 font-medium focus:ring-2 focus:ring-primary"
+            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 font-medium focus:ring-2 focus:ring-primary"
           >
             {ACTION_OPTIONS.map((opt) => (
               <option key={opt.id} value={opt.id}>

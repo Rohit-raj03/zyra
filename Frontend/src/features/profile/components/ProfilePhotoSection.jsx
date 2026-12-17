@@ -45,6 +45,7 @@ export const ProfilePhotoSection = ({
             <img
               src={avatar}
               alt={fullName}
+              referrerPolicy="no-referrer"
               onError={() => setImageError(true)}
               className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl object-cover ring-4 ring-slate-100 shadow-md group-hover:opacity-95 transition-all"
             />
@@ -91,7 +92,7 @@ export const ProfilePhotoSection = ({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isSaving}
-              className="px-4 py-2 rounded-2xl bg-[#F4F7FB] hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-2 border border-slate-200/80 transition-colors disabled:opacity-50"
+              className="px-4 py-2 rounded-lg bg-[#F4F7FB] hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-2 border border-slate-200/80 transition-colors disabled:opacity-50"
             >
               <UploadCloud size={15} className="text-primary" />
               <span>Change Photo</span>
@@ -102,7 +103,7 @@ export const ProfilePhotoSection = ({
                 type="button"
                 onClick={onRemove}
                 disabled={isSaving}
-                className="px-3.5 py-2 rounded-2xl bg-white hover:bg-rose-50 text-rose-600 hover:text-rose-700 text-xs font-semibold flex items-center gap-1.5 border border-slate-200/80 hover:border-rose-200 transition-colors disabled:opacity-50"
+                className="px-3.5 py-2 rounded-lg bg-white hover:bg-rose-50 text-rose-600 hover:text-rose-700 text-xs font-semibold flex items-center gap-1.5 border border-slate-200/80 hover:border-rose-200 transition-colors disabled:opacity-50"
               >
                 <Trash2 size={14} />
                 <span>Remove</span>

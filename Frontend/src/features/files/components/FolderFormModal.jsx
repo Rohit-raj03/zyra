@@ -73,7 +73,7 @@ export const FolderFormModal = ({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Design Documents"
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary"
           />
         </div>
 
@@ -91,7 +91,7 @@ export const FolderFormModal = ({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Brief note about what belongs in this folder"
-            className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary"
           />
         </div>
 

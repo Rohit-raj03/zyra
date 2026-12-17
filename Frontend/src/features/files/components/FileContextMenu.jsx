@@ -70,7 +70,7 @@ export const FileContextMenu = ({
           e.stopPropagation();
           setOpen((prev) => !prev);
         }}
-        className="p-1.5 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
         aria-label={`Actions for ${item.name}`}
       >
         <MoreVertical size={15} />

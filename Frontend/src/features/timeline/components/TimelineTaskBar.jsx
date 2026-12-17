@@ -79,7 +79,9 @@ export const TimelineTaskBar = ({
         color: colorTokens.textColor,
         boxShadow: colorTokens.glow,
       }}
-      className="absolute inset-y-0 rounded-xl cursor-pointer select-none px-3 flex items-center justify-between gap-2 overflow-hidden transition-all duration-150 hover:brightness-105 hover:shadow-lg active:scale-[0.99] focus:outline-hidden focus:ring-2 focus:ring-offset-1 focus:ring-indigo-500 group z-10 hover:z-20"
+      className={`absolute inset-y-1.5 rounded-lg cursor-pointer select-none px-2.5 flex items-center justify-between gap-2 overflow-hidden transition-all duration-150 hover:brightness-105 hover:shadow-md active:scale-[0.99] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 group z-10 hover:z-20 ${
+        isCompleted ? "opacity-85" : ""
+      }`}
     >
       {/* Subtle Progress Fill Indicator */}
       {progress > 0 && (

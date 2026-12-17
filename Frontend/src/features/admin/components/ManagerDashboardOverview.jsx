@@ -124,7 +124,7 @@ export const ManagerDashboardOverview = ({
         <button
           type="button"
           onClick={() => onSelectTab?.("analytics")}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border border-slate-200 hover:border-indigo-200 hover:text-primary text-xs font-bold text-slate-700 shadow-xs transition-all cursor-pointer self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-slate-200 hover:border-indigo-200 hover:text-primary text-xs font-bold text-slate-700 shadow-xs transition-all cursor-pointer self-start sm:self-auto"
         >
           <BarChart3 size={15} className="text-primary" />
           <span>View Analytics</span>

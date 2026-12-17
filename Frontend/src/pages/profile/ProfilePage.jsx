@@ -4,7 +4,7 @@ import { ProfilePhotoSection } from "../../features/profile/components/ProfilePh
 import { PersonalInfoForm } from "../../features/profile/components/PersonalInfoForm.jsx";
 import { AccountSecuritySection } from "../../features/profile/components/AccountSecuritySection.jsx";
 import { Button } from "../../shared/components/ui/Button.jsx";
-import { CheckCircle2, AlertCircle, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 
 /**
  * Presentation Layer: ProfilePage
@@ -15,10 +15,8 @@ export const ProfilePage = () => {
   const {
     formData,
     errors,
-    serverError,
     isDirty,
     isSaving,
-    saveSuccess,
     handleChange,
     handlePhotoUpload,
     handlePhotoRemove,
@@ -62,7 +60,7 @@ export const ProfilePage = () => {
               variant="secondary"
               onClick={cancelChanges}
               disabled={isSaving}
-              className="text-xs font-semibold rounded-2xl"
+              className="text-xs font-semibold rounded-lg"
             >
               Cancel
             </Button>
@@ -70,7 +68,7 @@ export const ProfilePage = () => {
               type="button"
               onClick={saveChanges}
               disabled={isSaving}
-              className="text-xs font-semibold rounded-2xl bg-primary hover:bg-primary-hover text-white shadow-md shadow-primary/20"
+              className="text-xs font-semibold rounded-lg bg-primary hover:bg-primary-hover text-white shadow-md shadow-primary/20"
             >
               {isSaving ? (
                 <span className="flex items-center gap-1.5">
@@ -83,22 +81,6 @@ export const ProfilePage = () => {
           </div>
         )}
       </div>
-
-      {/* Success Notification Banner */}
-      {saveSuccess && (
-        <div className="p-4 rounded-3xl bg-emerald-50 border border-emerald-100 text-emerald-800 text-xs font-semibold flex items-center gap-3 shadow-xs animate-in fade-in duration-200">
-          <CheckCircle2 size={18} className="text-emerald-500 shrink-0" />
-          <span>Your profile information has been successfully updated.</span>
-        </div>
-      )}
-
-      {/* Error Notification Banner */}
-      {serverError && (
-        <div className="p-4 rounded-3xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-3 shadow-xs animate-in fade-in duration-200">
-          <AlertCircle size={18} className="text-rose-500 shrink-0" />
-          <span>{serverError}</span>
-        </div>
-      )}
 
       {/* Main Profile Form & Security Sections */}
       <div className="space-y-6">
@@ -151,7 +133,7 @@ export const ProfilePage = () => {
               variant="secondary"
               onClick={cancelChanges}
               disabled={!isDirty || isSaving}
-              className="text-xs font-semibold rounded-2xl flex-1 sm:flex-initial"
+              className="text-xs font-semibold rounded-lg flex-1 sm:flex-initial"
             >
               Cancel
             </Button>
@@ -159,7 +141,7 @@ export const ProfilePage = () => {
               type="submit"
               form="profile-settings-form"
               disabled={!isDirty || isSaving}
-              className="text-xs font-semibold rounded-2xl bg-primary hover:bg-primary-hover text-white shadow-md shadow-indigo-200 disabled:opacity-50 disabled:shadow-none flex-1 sm:flex-initial"
+              className="text-xs font-semibold rounded-lg bg-primary hover:bg-primary-hover text-white shadow-md shadow-indigo-200 disabled:opacity-50 disabled:shadow-none flex-1 sm:flex-initial"
             >
               {isSaving ? (
                 <span className="flex items-center justify-center gap-1.5">

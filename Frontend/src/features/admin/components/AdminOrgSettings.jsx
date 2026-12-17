@@ -99,7 +99,7 @@ export const AdminOrgSettings = ({
                 setSettings({ ...settings, orgName: e.target.value })
               }
               placeholder="Enter organization name"
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
             />
           </div>
 
@@ -112,7 +112,7 @@ export const AdminOrgSettings = ({
                 setSettings({ ...settings, domain: e.target.value })
               }
               placeholder="e.g. company.com"
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
             />
           </div>
 
@@ -125,7 +125,7 @@ export const AdminOrgSettings = ({
                 setSettings({ ...settings, timezone: e.target.value })
               }
               placeholder="e.g. Asia/Kolkata (GMT+05:30)"
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
             />
           </div>
 
@@ -136,7 +136,7 @@ export const AdminOrgSettings = ({
               onChange={(e) =>
                 setSettings({ ...settings, sessionTimeout: e.target.value })
               }
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white font-medium"
             >
               <option value="4 Hours">4 Hours</option>
               <option value="8 Hours">8 Hours</option>
@@ -153,7 +153,7 @@ export const AdminOrgSettings = ({
               onChange={(e) =>
                 setSettings({ ...settings, retentionDays: e.target.value })
               }
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white font-medium"
             >
               <option value="30 Days">30 Days</option>
               <option value="90 Days">90 Days</option>
@@ -204,7 +204,7 @@ export const AdminOrgSettings = ({
           type="button"
           onClick={handleExport}
           disabled={isExporting}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-700 hover:bg-slate-50 transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 font-semibold text-slate-700 hover:bg-slate-50 transition-colors shrink-0 cursor-pointer disabled:opacity-50"
         >
           {isExporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
           <span>{isExporting ? 'Exporting...' : 'Export Workspace Data'}</span>
@@ -216,7 +216,7 @@ export const AdminOrgSettings = ({
         <button
           type="submit"
           disabled={isSaving}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all cursor-pointer disabled:opacity-60"
+          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all cursor-pointer disabled:opacity-60"
         >
           {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
           <span>{isSaving ? 'Saving...' : 'Save Organization Settings'}</span>

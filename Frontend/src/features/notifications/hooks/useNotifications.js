@@ -127,6 +127,75 @@ export const clearNotificationsCache = () => {
 
 onSessionReset(clearNotificationsCache);
 
+export const pushIncomingNotification = (notification) => {
+  if (!notification) return;
+  const id = String(notification.id || notification._id || "");
+  if (!id || locallyDismissedIds.has(id)) return;
+
+  const alreadyInUnread = sharedNotificationsList.some(
+    (n) => String(n.id || n._id) === id,
+  );
+  if (!alreadyInUnread && !notification.isRead && !notification.read) {
+    sharedNotificationsList = [{ ...notification, id }, ...sharedNotificationsList];
+    sharedUnreadCount += 1;
+  }
+
+  const alreadyInHistory = sharedHistoryList.some(
+    (n) => String(n.id || n._id) === id,
+  );
+  if (!alreadyInHistory) {
+    sharedHistoryList = [{ ...notification, id }, ...sharedHistoryList];
+  }
+  notifyNotificationListeners();
+};
+
+export const applyRealtimeNotificationRead = ({ id }) => {
+  if (!id) return;
+  const target = String(id);
+  locallyHandledIds.add(target);
+  const wasUnread = sharedNotificationsList.some(
+    (n) => String(n.id || n._id) === target,
+  );
+  sharedNotificationsList = sharedNotificationsList.filter(
+    (n) => String(n.id || n._id) !== target,
+  );
+  if (wasUnread && sharedUnreadCount > 0) {
+    sharedUnreadCount -= 1;
+  }
+  sharedHistoryList = sharedHistoryList.map((n) =>
+    String(n.id || n._id) === target ? { ...n, isRead: true, read: true } : n,
+  );
+  notifyNotificationListeners();
+};
+
+export const applyRealtimeNotificationReadAll = () => {
+  lastMarkAllReadAt = Date.now();
+  sharedNotificationsList = [];
+  sharedUnreadCount = 0;
+  sharedHistoryList = sharedHistoryList.map((n) => ({
+    ...n,
+    isRead: true,
+    read: true,
+  }));
+  notifyNotificationListeners();
+};
+
+export const applyRealtimeNotificationDeleted = ({ id, unreadCount }) => {
+  if (!id) return;
+  const target = String(id);
+  locallyDismissedIds.add(target);
+  sharedNotificationsList = sharedNotificationsList.filter(
+    (n) => String(n.id || n._id) !== target,
+  );
+  sharedHistoryList = sharedHistoryList.filter(
+    (n) => String(n.id || n._id) !== target,
+  );
+  if (typeof unreadCount === "number") {
+    sharedUnreadCount = unreadCount;
+  }
+  notifyNotificationListeners();
+};
+
 export async function fetchNotificationsWithCache(
   forceOrOptions = false,
   maybeOptions = {},

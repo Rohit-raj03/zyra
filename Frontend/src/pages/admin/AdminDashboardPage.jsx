@@ -237,7 +237,7 @@ export const AdminDashboardPage = () => {
           <div className="relative w-64 bg-white h-full z-10 animate-in slide-in-from-left duration-200">
             <button
               onClick={() => setIsMobileSidebarOpen(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-xl text-slate-400 hover:text-slate-700"
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
             >
               <X size={18} />
             </button>
@@ -263,7 +263,7 @@ export const AdminDashboardPage = () => {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setIsMobileSidebarOpen(true)}
-              className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 lg:hidden"
+              className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 lg:hidden"
             >
               <Menu size={20} />
             </button>
@@ -282,7 +282,7 @@ export const AdminDashboardPage = () => {
           <div className="flex items-center gap-3">
             <Link
               to={ROUTES.DASHBOARD}
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-primary px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-primary px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors"
             >
               <LayoutGrid size={14} />
               <span>User App</span>
@@ -326,7 +326,7 @@ export const AdminDashboardPage = () => {
               <button
                 type="button"
                 onClick={() => handleSelectTab("overview")}
-                className="px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                className="px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
               >
                 Return to Dashboard
               </button>
@@ -439,28 +439,28 @@ export const AdminDashboardPage = () => {
                         <div className="space-y-2">
                           <button
                             onClick={() => handleSelectTab("users")}
-                            className="w-full text-left p-3 rounded-2xl bg-slate-50 hover:bg-indigo-50/60 transition-colors flex items-center justify-between text-xs font-semibold text-slate-800"
+                            className="w-full text-left p-3 rounded-lg bg-slate-50 hover:bg-indigo-50/60 transition-colors flex items-center justify-between text-xs font-semibold text-slate-800"
                           >
                             <span>Manage All Users</span>
                             <ChevronRight size={14} className="text-slate-400" />
                           </button>
                           <button
                             onClick={() => setIsCreateProjectOpen(true)}
-                            className="w-full text-left p-3 rounded-2xl bg-slate-50 hover:bg-indigo-50/60 transition-colors flex items-center justify-between text-xs font-semibold text-slate-800"
+                            className="w-full text-left p-3 rounded-lg bg-slate-50 hover:bg-indigo-50/60 transition-colors flex items-center justify-between text-xs font-semibold text-slate-800"
                           >
                             <span>Launch New Project</span>
                             <ChevronRight size={14} className="text-slate-400" />
                           </button>
                           <button
                             onClick={() => setIsCreateTaskOpen(true)}
-                            className="w-full text-left p-3 rounded-2xl bg-slate-50 hover:bg-indigo-50/60 transition-colors flex items-center justify-between text-xs font-semibold text-slate-800"
+                            className="w-full text-left p-3 rounded-lg bg-slate-50 hover:bg-indigo-50/60 transition-colors flex items-center justify-between text-xs font-semibold text-slate-800"
                           >
                             <span>Create Global Task</span>
                             <ChevronRight size={14} className="text-slate-400" />
                           </button>
                           <button
                             onClick={() => handleSelectTab("roles")}
-                            className="w-full text-left p-3 rounded-2xl bg-slate-50 hover:bg-indigo-50/60 transition-colors flex items-center justify-between text-xs font-semibold text-slate-800"
+                            className="w-full text-left p-3 rounded-lg bg-slate-50 hover:bg-indigo-50/60 transition-colors flex items-center justify-between text-xs font-semibold text-slate-800"
                           >
                             <span>Audit Roles &amp; Permissions</span>
                             <ChevronRight size={14} className="text-slate-400" />
@@ -543,7 +543,7 @@ export const AdminDashboardPage = () => {
                         setInviteFormError("");
                         setIsInviteEmployeeModalOpen(true);
                       }}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-all shadow-xs cursor-pointer self-start sm:self-auto"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-all shadow-xs cursor-pointer self-start sm:self-auto"
                     >
                       <UserPlus size={15} />
                       <span>{isManager ? "Invite Member" : "Invite Employee"}</span>

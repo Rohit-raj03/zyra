@@ -51,7 +51,7 @@ export const AdminActivityLogs = ({ logs = [] }) => {
             placeholder="Search audit trail by actor, action, or target..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full pl-9 pr-4 py-2 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
           />
         </div>
 
@@ -60,7 +60,7 @@ export const AdminActivityLogs = ({ logs = [] }) => {
             <button
               key={cat}
               onClick={() => setCategoryFilter(cat)}
-              className={`px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap ${
                 categoryFilter === cat
                   ? 'bg-primary text-white shadow-xs'
                   : 'bg-slate-100 hover:bg-slate-200 text-slate-600'

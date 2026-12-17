@@ -217,7 +217,7 @@ export const AdminUserManagement = ({
         {!isManager && (
           <button
             onClick={openAddModal}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all self-start sm:self-auto cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all self-start sm:self-auto cursor-pointer"
           >
             <UserPlus size={15} />
             <span>Add Member</span>

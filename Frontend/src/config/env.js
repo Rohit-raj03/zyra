@@ -12,6 +12,7 @@ const API_BASE_URL = cleanUrl.endsWith("/api") ? cleanUrl : `${cleanUrl}/api`;
 
 export const env = {
   API_BASE_URL,
+  SOCKET_URL: (import.meta.env.VITE_SOCKET_URL || "").trim().replace(/\/+$/, ""),
   APP_NAME: (import.meta.env.VITE_APP_NAME || "ZYRA").trim(),
   GOOGLE_CLIENT_ID: (import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim(),
 };

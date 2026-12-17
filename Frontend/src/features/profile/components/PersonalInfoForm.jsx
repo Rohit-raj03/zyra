@@ -72,7 +72,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.fullName}
               onChange={(e) => onChange("fullName", e.target.value)}
               placeholder="e.g. Angelina Davis"
-              className={`w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border ${
+              className={`w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-lg border ${
                 errors.fullName
                   ? "border-rose-400 focus:border-rose-500"
                   : "border-slate-200/80 focus:border-indigo-400"
@@ -105,7 +105,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.username}
               onChange={(e) => onChange("username", e.target.value)}
               placeholder="e.g. angelina"
-              className={`w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border ${
+              className={`w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-lg border ${
                 errors.username
                   ? "border-rose-400 focus:border-rose-500"
                   : "border-slate-200/80 focus:border-indigo-400"
@@ -134,7 +134,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               readOnly
               disabled
               placeholder="you@cloudagentra.com"
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-100 text-xs font-semibold text-slate-500 rounded-2xl border border-slate-200/80 cursor-not-allowed"
+              className="w-full pl-10 pr-4 py-2.5 bg-slate-100 text-xs font-semibold text-slate-500 rounded-lg border border-slate-200/80 cursor-not-allowed"
             />
           </div>
           <p className="text-[11px] text-slate-400">
@@ -156,7 +156,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.phoneNumber}
               onChange={(e) => onChange("phoneNumber", e.target.value)}
               placeholder="+91 00000 00000"
-              className="w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
+              className="w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-lg border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
             />
           </div>
         </div>
@@ -173,7 +173,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
             <select
               value={formData.department || ""}
               onChange={handleDepartmentChange}
-              className="w-full pl-10 pr-8 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all cursor-pointer"
+              className="w-full pl-10 pr-8 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-lg border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all cursor-pointer"
             >
               <option value="" disabled>
                 -- Select Department --
@@ -200,7 +200,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.jobTitle || ""}
               onChange={(e) => onChange("jobTitle", e.target.value)}
               disabled={!formData.department}
-              className="w-full pl-10 pr-8 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+              className="w-full pl-10 pr-8 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-lg border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
             >
               <option value="" disabled>
                 {formData.department
@@ -238,7 +238,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.jobDescription || ""}
               onChange={(e) => onChange("jobDescription", e.target.value)}
               placeholder="e.g. Building frontend UI, API integrations..."
-              className="w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
+              className="w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-lg border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
             />
           </div>
         </div>
@@ -262,7 +262,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.responsibility || ""}
               onChange={(e) => onChange("responsibility", e.target.value)}
               placeholder="e.g. Frontend Squad Lead, QA Coordinator"
-              className="w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
+              className="w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-lg border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
             />
           </div>
         </div>
@@ -281,7 +281,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.location}
               onChange={(e) => onChange("location", e.target.value)}
               placeholder="e.g. San Francisco, CA"
-              className="w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
+              className="w-full pl-10 pr-4 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-lg border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all"
             />
           </div>
         </div>
@@ -298,7 +298,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
             <select
               value={selectedTimezone}
               onChange={(e) => onChange("timeZone", e.target.value)}
-              className="w-full pl-10 pr-8 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all appearance-none cursor-pointer"
+              className="w-full pl-10 pr-8 py-2.5 bg-surface-input text-xs font-semibold text-slate-900 rounded-lg border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all appearance-none cursor-pointer"
             >
               {timezones.map((tz) => (
                 <option key={tz.value} value={tz.value}>
@@ -324,7 +324,7 @@ export const PersonalInfoForm = ({ formData, errors, onChange }) => {
               value={formData.bio}
               onChange={(e) => onChange("bio", e.target.value)}
               placeholder="Tell your team about your experience, focus areas, and role..."
-              className="w-full px-4 py-3 bg-surface-input text-xs font-medium text-slate-900 rounded-2xl border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all resize-none leading-relaxed placeholder:text-slate-400"
+              className="w-full px-4 py-3 bg-surface-input text-xs font-medium text-slate-900 rounded-lg border border-slate-200/80 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-50 transition-all resize-none leading-relaxed placeholder:text-slate-400"
             />
           </div>
           <div className="flex justify-between items-center text-[11px] text-slate-400">

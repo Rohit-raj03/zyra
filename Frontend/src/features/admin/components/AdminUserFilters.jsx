@@ -33,7 +33,7 @@ export const AdminUserFilters = ({
             placeholder="Search users by name, email, username, or title..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full pl-9 pr-4 py-2.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
           />
         </div>
 
@@ -42,7 +42,7 @@ export const AdminUserFilters = ({
           <select
             value={roleFilter}
             onChange={(e) => onRoleChange(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:ring-2 focus:ring-primary"
+            className="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:ring-2 focus:ring-primary"
           >
             {rolesList.map((r) => (
               <option key={r} value={r}>
@@ -58,7 +58,7 @@ export const AdminUserFilters = ({
             aria-label="Filter users by department"
             value={teamFilter}
             onChange={(e) => onTeamChange(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:ring-2 focus:ring-primary"
+            className="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:ring-2 focus:ring-primary"
           >
             {teamsList.map((t) => {
               const val = typeof t === 'object' ? t.value : t;

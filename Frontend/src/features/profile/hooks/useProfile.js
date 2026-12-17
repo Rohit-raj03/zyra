@@ -5,6 +5,7 @@ import {
   DEFAULT_TIMEZONE,
   normalizeTimezone,
 } from '../../../shared/constants/timezones.js';
+import { toast } from '../../../shared/utils/toast.js';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
@@ -147,13 +148,17 @@ export function useProfile() {
 
     // Client-side validation: file type
     if (file.type && !ALLOWED_IMAGE_TYPES.includes(file.type.toLowerCase())) {
-      setServerError('Unsupported file format. Please upload a JPEG, PNG, or WebP image.');
+      const msg = 'Unsupported file format. Please upload a JPEG, PNG, or WebP image.';
+      setServerError(msg);
+      toast.failed(msg);
       return;
     }
 
     // Client-side validation: file size (max 5MB)
     if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      setServerError('File size limit exceeded. Maximum allowed size is 5MB.');
+      const msg = 'File size limit exceeded. Maximum allowed size is 5MB.';
+      setServerError(msg);
+      toast.failed(msg);
       return;
     }
 
@@ -202,10 +207,14 @@ export function useProfile() {
    * Dispatches upload API and updates profile when user clicks Save Changes.
    */
   const saveChanges = async () => {
-    if (!validate()) return false;
+    if (!validate()) {
+      toast.warning('Please fill in all required profile fields.');
+      return false;
+    }
 
     setIsSaving(true);
     setServerError(null);
+    const toastId = toast.pending('Saving profile changes...');
 
     try {
       let finalAvatarUrl = formData.avatar;
@@ -259,11 +268,28 @@ export function useProfile() {
       setIsAvatarRemoved(false);
       setIsSaving(false);
       setSaveSuccess(true);
+      if (toastId) {
+        toast.update(toastId, {
+          variant: 'success',
+          message: 'Your profile information has been successfully updated.',
+        });
+      } else {
+        toast.success('Your profile information has been successfully updated.');
+      }
       setTimeout(() => setSaveSuccess(false), 3500);
       return true;
     } catch (err) {
+      const errMsg = err.message || 'Failed to update profile. Please try again.';
       setIsSaving(false);
-      setServerError(err.message || 'Failed to update profile. Please try again.');
+      setServerError(errMsg);
+      if (toastId) {
+        toast.update(toastId, {
+          variant: 'failed',
+          message: errMsg,
+        });
+      } else {
+        toast.failed(errMsg);
+      }
       return false;
     }
   };

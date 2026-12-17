@@ -8,6 +8,7 @@ import {
 
 import { DestructiveReasonModal } from "../../../shared/components/ui/DestructiveReasonModal.jsx";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";
+import { Button } from "../../../shared/components/ui/Button.jsx";
 
 const getTaskPermissionsForUser = (task, user, projects = []) => {
   if (!user || user.role === "admin") {
@@ -154,13 +155,16 @@ export const AdminTaskManagement = ({
         </div>
 
         {onOpenCreateTask && (
-          <button
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            leftIcon={Plus}
             onClick={onOpenCreateTask}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover active:scale-98 text-white text-xs font-bold shadow-md shadow-indigo-100 transition-all self-start sm:self-auto"
+            className="self-start sm:self-auto"
           >
-            <Plus size={15} />
-            <span>Create Task</span>
-          </button>
+            Create Task
+          </Button>
         )}
       </div>
 
@@ -177,7 +181,7 @@ export const AdminTaskManagement = ({
               placeholder="Search tasks by title, assignee, or project..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full pl-9 pr-4 py-2 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 
@@ -185,7 +189,7 @@ export const AdminTaskManagement = ({
             <select
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-700 font-medium focus:ring-2 focus:ring-primary"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 font-medium focus:ring-2 focus:ring-primary"
             >
               <option value="ALL">All Priorities</option>
               <option value="LOW">Low</option>
@@ -287,7 +291,7 @@ export const AdminTaskManagement = ({
                           onChange={(e) =>
                             handleQuickStatus(task, e.target.value)
                           }
-                          className="px-2.5 py-1 rounded-xl border border-slate-200 text-[11px] font-semibold bg-white text-slate-700 cursor-pointer focus:ring-1 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
+                          className="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold bg-white text-slate-700 cursor-pointer focus:ring-1 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                           <option value="TODO">To Do</option>
                           <option value="IN_PROGRESS">In Progress</option>
@@ -305,7 +309,7 @@ export const AdminTaskManagement = ({
                           onChange={(e) =>
                             handleQuickPriority(task, e.target.value)
                           }
-                          className="px-2.5 py-1 rounded-xl border border-slate-200 text-[11px] font-semibold bg-white text-slate-700 cursor-pointer focus:ring-1 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
+                          className="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold bg-white text-slate-700 cursor-pointer focus:ring-1 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                           <option value="LOW">Low</option>
                           <option value="MEDIUM">Medium</option>

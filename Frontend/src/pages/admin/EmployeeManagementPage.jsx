@@ -104,7 +104,7 @@ export const EmployeeManagementPage = () => {
               setInviteFormError("");
               setIsInviteModalOpen(true);
             }}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-xs"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg shadow-xs"
           >
             <UserPlus size={16} />
             <span>Invite Employee</span>

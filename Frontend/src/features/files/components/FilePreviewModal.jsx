@@ -277,7 +277,7 @@ const SpreadsheetViewer = ({ sheets = [] }) => {
               key={s.name || idx}
               type="button"
               onClick={() => setActiveSheetIdx(idx)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
                 idx === activeSheetIdx
                   ? "bg-primary text-white shadow-xs"
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
@@ -294,7 +294,7 @@ const SpreadsheetViewer = ({ sheets = [] }) => {
             value={filterText}
             onChange={(e) => setFilterText(e.target.value)}
             placeholder="Filter rows..."
-            className="px-3 py-1 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-primary"
+            className="px-3 py-1 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-primary"
           />
           <span className="text-[11px] text-slate-500 font-semibold whitespace-nowrap">
             {sheet.totalRows} rows × {sheet.totalCols} cols
@@ -428,7 +428,7 @@ const PresentationSlideViewer = ({ slides = [], warning = "" }) => {
               key={s.slideNumber || idx}
               type="button"
               onClick={() => setSlideIdx(idx)}
-              className={`w-full text-left p-2.5 rounded-xl border text-[11px] transition-all cursor-pointer ${
+              className={`w-full text-left p-2.5 rounded-lg border text-[11px] transition-all cursor-pointer ${
                 idx === slideIdx
                   ? "bg-primary/20 border-primary text-white font-bold"
                   : "bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800"
@@ -690,7 +690,7 @@ export const FilePreviewModal = ({
               <button
                 type="button"
                 onClick={() => onOpenVersions(file)}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 cursor-pointer"
                 title="Version history"
               >
                 <History size={14} />
@@ -703,7 +703,7 @@ export const FilePreviewModal = ({
                 <button
                   type="button"
                   onClick={() => onOpenShare(file)}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 cursor-pointer"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 cursor-pointer"
                   title="Share & permissions"
                 >
                   <Share2 size={14} />
@@ -714,7 +714,7 @@ export const FilePreviewModal = ({
               <button
                 type="button"
                 onClick={() => onOpenActivity(file)}
-                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
                 title="Activity log"
               >
                 <Activity size={15} />
@@ -724,7 +724,7 @@ export const FilePreviewModal = ({
               <button
                 type="button"
                 onClick={handleDownload}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-xs font-bold text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-xs font-bold text-white cursor-pointer"
                 title="Download original file"
               >
                 <Download size={14} />
@@ -734,7 +734,7 @@ export const FilePreviewModal = ({
             <button
               type="button"
               onClick={toggleFullscreen}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+              className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
               title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
             >
               {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
@@ -742,7 +742,7 @@ export const FilePreviewModal = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white cursor-pointer"
+              className="p-2 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white cursor-pointer"
               aria-label="Close preview"
             >
               <X size={16} />
@@ -766,7 +766,7 @@ export const FilePreviewModal = ({
                 <button
                   type="button"
                   onClick={handleDownload}
-                  className="mt-2 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-xs font-bold text-white inline-flex items-center gap-2 cursor-pointer"
+                  className="mt-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-xs font-bold text-white inline-flex items-center gap-2 cursor-pointer"
                 >
                   <Download size={14} />
                   <span>Download File Instead</span>
@@ -1020,7 +1020,7 @@ export const FilePreviewModal = ({
                 <button
                   type="button"
                   onClick={handleDownload}
-                  className="px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
                 >
                   <Download size={15} />
                   <span>Download File</span>

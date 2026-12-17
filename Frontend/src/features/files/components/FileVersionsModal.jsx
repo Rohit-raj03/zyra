@@ -111,7 +111,7 @@ export const FileVersionsModal = ({ file, onClose, onVersionUpdated }) => {
                 value={changeNote}
                 onChange={(e) => setChangeNote(e.target.value)}
                 placeholder="Optional change note (e.g. Updated Q4 metrics)"
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800"
+                className="flex-1 px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-800"
               />
               <Button
                 type="button"

@@ -117,7 +117,7 @@ export const AccountSecuritySection = ({
           <button
             type="button"
             onClick={() => setIsPasswordModalOpen(true)}
-            className="px-4 py-2 rounded-2xl bg-[#F4F7FB] hover:bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200/80 transition-colors shrink-0"
+            className="px-4 py-2 rounded-lg bg-[#F4F7FB] hover:bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200/80 transition-colors shrink-0"
           >
             Change Password
           </button>
@@ -154,7 +154,7 @@ export const AccountSecuritySection = ({
           <button
             type="button"
             onClick={onToggle2FA}
-            className={`px-4 py-2 rounded-2xl text-xs font-bold border transition-colors shrink-0 ${
+            className={`px-4 py-2 rounded-lg text-xs font-bold border transition-colors shrink-0 ${
               twoFactorEnabled
                 ? "bg-white text-rose-600 hover:bg-rose-50 border-rose-200"
                 : "bg-primary text-white hover:bg-primary-hover border-transparent shadow-xs"

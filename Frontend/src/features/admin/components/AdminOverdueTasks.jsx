@@ -108,7 +108,7 @@ export const AdminOverdueTasks = ({
               setSearchQuery(e.target.value);
               setPage(1);
             }}
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full pl-9 pr-4 py-2 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
           />
         </div>
 
@@ -120,7 +120,7 @@ export const AdminOverdueTasks = ({
               setProjectFilter(e.target.value);
               setPage(1);
             }}
-            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-700 font-medium focus:ring-2 focus:ring-primary"
+            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 font-medium focus:ring-2 focus:ring-primary"
           >
             <option value="ALL">All Permitted Projects</option>
             {projects.map((p) => (
@@ -139,7 +139,7 @@ export const AdminOverdueTasks = ({
               setPriorityFilter(e.target.value);
               setPage(1);
             }}
-            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-700 font-medium focus:ring-2 focus:ring-primary"
+            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 font-medium focus:ring-2 focus:ring-primary"
           >
             <option value="ALL">All Priorities</option>
             <option value="URGENT">Urgent</option>
@@ -157,7 +157,7 @@ export const AdminOverdueTasks = ({
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-700 font-medium focus:ring-2 focus:ring-primary"
+            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 font-medium focus:ring-2 focus:ring-primary"
           >
             <option value="ALL">All Open Statuses</option>
             <option value="TODO">To Do</option>
