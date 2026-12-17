@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import app from "./app/app.js";
 import config, { validateConfig } from "./config/config.js";
 import connectDB from "./config/db.js";
-import { verifyTransporter } from "./services/email.service.js";
+import { verifyTransporter } from "./services/email/email.service.js";
 
 let httpServer = null;
 let isShuttingDown = false;
@@ -45,17 +45,18 @@ const startServer = async () => {
     validateConfig();
     await connectDB();
 
-    // Diagnostic SMTP connection check during startup
+    // Diagnostic email provider connection check during startup
     verifyTransporter()
       .then((res) => {
+        const tag = res?.provider ? `Email:${res.provider}` : "Email";
         if (res.connected) {
-          console.log(`[SMTP] ${res.message}`);
+          console.log(`[${tag}] ${res.message}`);
         } else {
-          console.warn(`[SMTP Diagnostic] ${res.message}`);
+          console.warn(`[${tag} Diagnostic] ${res.message}`);
         }
       })
       .catch((err) => {
-        console.warn(`[SMTP Diagnostic] Connection check failed: ${err.message}`);
+        console.warn(`[Email Diagnostic] Connection check failed: ${err.message}`);
       });
 
     httpServer = app.listen(config.PORT, () => {

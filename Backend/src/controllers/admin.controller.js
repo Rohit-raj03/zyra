@@ -4,7 +4,7 @@ import Invitation from "../models/invitation.model.js";
 import AuditLogModel from "../models/auditLog.model.js";
 import TaskModel from "../models/task.model.js";
 import ProjectModel from "../models/project.model.js";
-import { sendEmail } from "../services/email.service.js";
+import { sendEmail } from "../services/email/email.service.js";
 import { createInvitation } from "../services/invitation.service.js";
 import { safeCleanupFile } from "../services/imagekit.service.js";
 import { BRAND } from "../constants/branding.js";
@@ -31,7 +31,7 @@ import {
   accountDetailsUpdatedTemplate,
   accountRevokedTemplate,
   roleUpdatedTemplate,
-} from "../templates/accountStatus.template.js";
+} from "../services/email/templates/user-invitation.template.js";
 import config from "../config/config.js";
 import { escapeRegex } from "../utils/regex.util.js";
 import { parsePagination } from "../utils/controller.util.js";
@@ -708,6 +708,18 @@ export const deleteUser = async (req, res) => {
     if (user.avatarFileId) {
       safeCleanupFile(user.avatarFileId).catch(() => {});
     }
+
+    // Cascade-remove deleted user references from projects and tasks to prevent orphaned entries
+    await Promise.all([
+      ProjectModel.updateMany(
+        { "members.user": user._id },
+        { $pull: { members: { user: user._id } } }
+      ).catch(() => null),
+      TaskModel.updateMany(
+        { assignees: user._id },
+        { $pull: { assignees: user._id } }
+      ).catch(() => null),
+    ]);
 
     await recordSystemAuditLog({
       actor: req.user,

@@ -8,8 +8,8 @@ import {
   verifyRefreshToken,
 } from "../utils/generateToken.js";
 import authService, { hashRefreshToken } from "../services/auth.service.js";
-import { sendEmail } from "../services/email.service.js";
-import { forgotPasswordTemplate } from "../templates/accountStatus.template.js";
+import { sendEmail } from "../services/email/email.service.js";
+import { forgotPasswordTemplate } from "../services/email/templates/password-reset.template.js";
 import { formatAuthResponse } from "../utils/authResponse.util.js";
 import { AppError, asyncHandler } from "../utils/appError.util.js";
 import { BRAND } from "../constants/branding.js";

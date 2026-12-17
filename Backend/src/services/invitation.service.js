@@ -6,13 +6,12 @@ import {
   generateInvitationToken,
   hashInvitationToken,
 } from "../utils/invitationToken.js";
-import { sendEmail } from "./email.service.js";
-import invitationTemplate, { escapeHtml } from "../templates/invitation.template.js";
-import {
+import { sendEmail } from "./email/email.service.js";
+import invitationTemplate, {
   accountApprovedTemplate,
   accountRevokedTemplate,
-  renderEmailAttributionFooter,
-} from "../templates/accountStatus.template.js";
+  invitationAcceptedTemplate,
+} from "./email/templates/user-invitation.template.js";
 import { BRAND } from "../constants/branding.js";
 import config from "../config/config.js";
 import { generateAccessAndRefreshTokens } from "../utils/generateToken.js";
@@ -60,14 +59,21 @@ const generateTokenWithExpiry = () => {
 const dispatchInvitationEmail = async ({ invitation, rawToken, expiryHours }) => {
   const clientBaseUrl = config.CLIENT_URL;
   const invitationUrl = `${clientBaseUrl}/accept-invitation?token=${rawToken}`;
+  const declineUrl = `${clientBaseUrl}/decline-invitation?token=${rawToken}`;
+  const invitationId =
+    invitation.invitationId ||
+    (invitation._id ? `INV-${String(invitation._id).slice(-6).toUpperCase()}` : undefined);
 
   const html = invitationTemplate({
+    invitationId,
     name: invitation.name,
+    email: invitation.email,
     jobTitle: invitation.jobTitle,
     department: invitation.department,
     jobProfile: invitation.jobProfile,
     role: invitation.role,
     invitationUrl,
+    declineUrl,
     expiresHours: expiryHours,
   });
 
@@ -785,18 +791,10 @@ export const acceptInvitation = async ({
     await sendEmail({
       to: targetUser.email,
       subject: `Welcome to ${BRAND.PRODUCT_NAME} - Invitation Accepted!`,
-      html: `
-        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px;">
-          <h2>Welcome to ${escapeHtml(BRAND.PRODUCT_NAME)}, ${escapeHtml(targetUser.name || "there")}!</h2>
-          <p>Your invitation has been successfully accepted and your workspace account is now <strong>ACTIVE</strong>.</p>
-          <p>You can now access your projects, tasks, and collaborate with your team:</p>
-          <div style="margin: 24px 0;">
-            <a href="${escapeHtml(clientBaseUrl)}/dashboard" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; display: inline-block;">Go to Dashboard</a>
-          </div>
-          <p style="color: #64748b; font-size: 14px;">If you have any questions, please reach out to your team administrator.</p>
-          ${renderEmailAttributionFooter({ isAuth: false })}
-        </div>
-      `,
+      html: invitationAcceptedTemplate({
+        name: targetUser.name,
+        dashboardUrl: `${clientBaseUrl}/dashboard`,
+      }),
     }).catch((err) =>
       console.error("Accept invitation confirmation email delivery error:", err.message)
     );

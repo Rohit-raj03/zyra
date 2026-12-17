@@ -38,9 +38,13 @@ export const isGmailAddress = (email) => {
  * @returns {object}
  */
 export const getEmailConfig = (env = process.env) => {
-  const nodeEnv = String(env.NODE_ENV || "development").trim().toLowerCase();
+  const nodeEnv = String(env.NODE_ENV || "development")
+    .trim()
+    .toLowerCase();
   const isProduction = nodeEnv === "production";
-  const provider = isProduction ? EMAIL_PROVIDERS.RESEND : EMAIL_PROVIDERS.GMAIL;
+  const provider = isProduction
+    ? EMAIL_PROVIDERS.RESEND
+    : EMAIL_PROVIDERS.GMAIL;
 
   const smtpPort = env.SMTP_PORT ? Number(env.SMTP_PORT) : undefined;
   const smtpSecure =
@@ -49,7 +53,9 @@ export const getEmailConfig = (env = process.env) => {
       : smtpPort === 465;
 
   const smtpEmail = String(env.SMTP_EMAIL || env.SMTP_USER || "").trim();
-  const smtpPassword = String(env.SMTP_APP_PASSWORD || env.SMTP_PASS || "").trim();
+  const smtpPassword = String(
+    env.SMTP_APP_PASSWORD || env.SMTP_PASS || "",
+  ).trim();
 
   const resendFromEmail = String(env.RESEND_FROM_EMAIL || "").trim();
   const resendFromName = String(env.RESEND_FROM_NAME || "").trim();
