@@ -1,8 +1,10 @@
+import http from "node:http";
 import mongoose from "mongoose";
 import app from "./app/app.js";
 import config, { validateConfig } from "./config/config.js";
 import connectDB from "./config/db.js";
 import { verifyTransporter } from "./services/email/email.service.js";
+import { initSocketServer, closeSocketServer } from "./socket/socket.service.js";
 
 let httpServer = null;
 let isShuttingDown = false;
@@ -13,6 +15,7 @@ const shutdown = async (signal, exitCode = 0) => {
   console.log(`\n[${signal}] Graceful shutdown initiated...`);
 
   try {
+    await closeSocketServer();
     if (httpServer) {
       await new Promise((resolve) => {
         httpServer.close(() => resolve());
@@ -59,7 +62,14 @@ const startServer = async () => {
         console.warn(`[Email Diagnostic] Connection check failed: ${err.message}`);
       });
 
-    httpServer = app.listen(config.PORT, () => {
+    httpServer = http.createServer(app);
+    // Render / proxy keep-alive alignment
+    httpServer.keepAliveTimeout = 65000;
+    httpServer.headersTimeout = 66000;
+
+    initSocketServer(httpServer);
+
+    httpServer.listen(config.PORT, () => {
       console.log(`Server running on: http://localhost:${config.PORT}`);
     });
   } catch (error) {

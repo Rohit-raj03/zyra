@@ -65,7 +65,7 @@ const auditLogSchema = new mongoose.Schema(
 );
 
 auditLogSchema.index({ taskId: 1 });
-auditLogSchema.index({ deletedBy: 1 });
+auditLogSchema.index({ deletedBy: 1, createdAt: -1 });
 auditLogSchema.index({ createdAt: -1 });
 
 const AuditLogModel = mongoose.model("AuditLog", auditLogSchema);

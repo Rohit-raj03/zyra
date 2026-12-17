@@ -19,6 +19,13 @@ const notificationSchema = new mongoose.Schema(
         "project_invite",
         "status_change",
         "comment",
+        "task_updated",
+        "task_completed",
+        "task_deleted",
+        "project_updated",
+        "team_update",
+        "document_update",
+        "message",
         "general",
       ],
       default: "general",
@@ -54,6 +61,19 @@ const notificationSchema = new mongoose.Schema(
     relatedTask: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Task",
+    },
+    entityType: {
+      type: String,
+      enum: ["task", "project", "document", "team", "message", "system"],
+      default: undefined,
+    },
+    entityId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: undefined,
+    },
+    metadata: {
+      type: mongoose.Schema.Types.Mixed,
+      default: undefined,
     },
   },
   {

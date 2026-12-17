@@ -17,12 +17,14 @@ import {
   deleteOrphanAttachment,
 } from "../controllers/task.controller.js";
 import { protect } from "../middlewares/auth.middleware.js";
+import { attachPersonalScope } from "../middlewares/personalScope.middleware.js";
 import { uploadAttachments } from "../middlewares/upload.middleware.js";
 import { uploadRateLimiter } from "../middlewares/rateLimit.middleware.js";
 
 const router = express.Router();
 
 router.use(protect);
+router.use(attachPersonalScope);
 
 // 1. Standalone Task Attachments Upload & Cleanup (before /:taskId)
 router.post("/attachments/upload", uploadRateLimiter, uploadAttachments(true), uploadTaskAttachments);

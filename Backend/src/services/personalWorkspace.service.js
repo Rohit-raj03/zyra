@@ -30,38 +30,62 @@ export const getPersonalDashboardSummary = async (user) => {
   const personalProjectQuery = buildPersonalProjectQuery(user);
   const personalTaskQuery = buildPersonalTaskQuery(user);
 
-  const [personalProjects, personalTasks, notifications] = await Promise.all([
-    ProjectModel.find(personalProjectQuery)
-      .populate("manager", "name email avatar username")
-      .populate("owner", "name email avatar username")
-      .sort({ updatedAt: -1 })
-      .lean(),
-    TaskModel.find(personalTaskQuery)
-      .populate("project", "name key color status")
-      .populate("creator", "name email avatar username")
-      .populate("assignees", "name email avatar username")
-      .sort({ updatedAt: -1 })
-      .lean(),
-    NotificationModel.find({ recipient: userId })
-      .populate("sender", "name email avatar username")
-      .populate("relatedProject", "name key color")
-      .populate("relatedTask", "title status")
-      .sort({ createdAt: -1 })
-      .limit(10)
-      .lean(),
-  ]);
+  const [personalProjects, personalTasks, notifications, ownTaskLogs] =
+    await Promise.all([
+      ProjectModel.find(personalProjectQuery)
+        .select("_id name category status color themeColor createdAt")
+        .sort({ updatedAt: -1 })
+        .lean(),
+      TaskModel.find(personalTaskQuery)
+        .select(
+          "_id title project projectName status priority startDate dueDate completedAt assignees creator createdAt updatedAt subtasks"
+        )
+        .populate("project", "name key color status")
+        .populate("assignees", "name email avatar username")
+        .sort({ updatedAt: -1 })
+        .lean(),
+      NotificationModel.find({
+        recipient: userId,
+        isDeleted: { $ne: true },
+      })
+        .select("_id type title message sender link relatedTask createdAt")
+        .populate("sender", "name email avatar username")
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .lean(),
+      TaskLogModel.find({ performedBy: userId })
+        .select(
+          "_id action taskId taskTitle details performedBy timestamp createdAt"
+        )
+        .populate("performedBy", "name email avatar username")
+        .sort({ timestamp: -1 })
+        .limit(12)
+        .lean(),
+    ]);
 
   const personalTaskIds = personalTasks.map((t) => t._id);
-  const taskLogs =
-    personalTaskIds.length > 0
-      ? await TaskLogModel.find({
-          $or: [{ performedBy: userId }, { taskId: { $in: personalTaskIds } }],
-        })
-          .populate("performedBy", "name email avatar username")
-          .sort({ timestamp: -1 })
-          .limit(12)
-          .lean()
-      : [];
+  const taskLogs = Array.isArray(ownTaskLogs) ? [...ownTaskLogs] : [];
+  if (taskLogs.length < 12 && personalTaskIds.length > 0) {
+    const remaining = 12 - taskLogs.length;
+    const extraLogs = await TaskLogModel.find({
+      performedBy: { $ne: userId },
+      taskId: { $in: personalTaskIds },
+    })
+      .select("_id action taskId taskTitle details performedBy timestamp createdAt")
+      .populate("performedBy", "name email avatar username")
+      .sort({ timestamp: -1 })
+      .limit(remaining)
+      .lean();
+
+    const seenIds = new Set(taskLogs.map((l) => l._id?.toString()));
+    for (const extra of extraLogs || []) {
+      const extraId = extra._id?.toString();
+      if (!extraId || !seenIds.has(extraId)) {
+        taskLogs.push(extra);
+        if (extraId) seenIds.add(extraId);
+      }
+    }
+  }
 
   const myProjectTaskMap = new Map();
   const myAssignedTasks = [];
@@ -156,6 +180,7 @@ export const getPersonalDashboardSummary = async (user) => {
 
   const myRecentActivities = [];
   for (const n of notifications) {
+    const relatedTaskId = n.relatedTask?._id || n.relatedTask;
     myRecentActivities.push({
       id: `notif-${n._id}`,
       source: "notification",
@@ -163,7 +188,7 @@ export const getPersonalDashboardSummary = async (user) => {
       title: n.title,
       message: n.message,
       actor: n.sender || null,
-      link: n.link || (n.relatedTask?._id ? `/tasks/${n.relatedTask._id}` : ""),
+      link: n.link || (relatedTaskId ? `/tasks/${relatedTaskId}` : ""),
       timestamp: n.createdAt,
     });
   }
@@ -241,7 +266,7 @@ export const getPersonalDashboardSummary = async (user) => {
  * Search projects, tasks, and active colleagues strictly within the authenticated user's scope.
  */
 export const searchScopedWorkspace = async (user, rawQuery = "", scopeMode = "personal") => {
-  const trimmed = String(rawQuery || "").trim();
+  const trimmed = typeof rawQuery === "string" ? rawQuery.trim() : "";
   if (!trimmed) {
     return { projects: [], tasks: [], users: [] };
   }
@@ -253,16 +278,18 @@ export const searchScopedWorkspace = async (user, rawQuery = "", scopeMode = "pe
   const isAdminGlobal = user?.role === "admin" && scopeMode === "admin";
   const projectAccess = isAdminGlobal ? {} : buildPersonalProjectQuery(user);
 
-  const accessibleProjects = await ProjectModel.find(projectAccess)
-    .select("_id")
-    .lean();
-  const accessibleProjectIds = accessibleProjects.map((p) => p._id);
-
-  const taskAccess = isAdminGlobal
-    ? {}
-    : scopeMode === "accessible"
-    ? buildAccessibleTaskQuery(accessibleProjectIds, user)
-    : buildPersonalTaskQuery(user);
+  let taskAccess;
+  if (isAdminGlobal) {
+    taskAccess = {};
+  } else if (scopeMode === "accessible") {
+    const accessibleProjects = await ProjectModel.find(projectAccess)
+      .select("_id")
+      .lean();
+    const accessibleProjectIds = accessibleProjects.map((p) => p._id);
+    taskAccess = buildAccessibleTaskQuery(accessibleProjectIds, user);
+  } else {
+    taskAccess = buildPersonalTaskQuery(user);
+  }
 
   const [projects, tasks, users] = await Promise.all([
     ProjectModel.find({

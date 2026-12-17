@@ -12,6 +12,7 @@ import {
   MEDIA_FOLDERS,
 } from "../services/imagekit.service.js";
 import { escapeRegex } from "../utils/regex.util.js";
+import { parsePagination } from "../utils/controller.util.js";
 import { checkFileDeletionAuthorization } from "../utils/fileAuth.util.js";
 import {
   cleanupUnreferencedTaskFiles,
@@ -34,6 +35,117 @@ import {
   buildAccessibleTaskQuery,
 } from "../services/policy.service.js";
 import { recordTaskActivityLog } from "../services/adminMonitoring.service.js";
+import {
+  notifyTaskCreated,
+  notifyTaskUpdated,
+  notifyTaskAssigned,
+} from "../services/task-notification-email.service.js";
+
+const formatBytesHelper = (bytes) => {
+  if (!bytes || isNaN(bytes)) return "";
+  const k = 1024;
+  const sizes = ["B", "KB", "MB", "GB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i] || "B"}`;
+};
+
+export const serializeLeanTask = (doc) => {
+  if (!doc || typeof doc !== "object") return doc;
+  if (typeof doc.toJSON === "function") return doc.toJSON();
+
+  const ret = { ...doc };
+  ret.id = ret.id || ret._id;
+
+  if (ret.project) {
+    ret.projectId = ret.project._id
+      ? ret.project._id.toString()
+      : ret.project.toString();
+    if (ret.project.name && !ret.projectName) {
+      ret.projectName = ret.project.name;
+    }
+  } else {
+    ret.projectId = null;
+    if (!ret.projectName) {
+      ret.projectName = "Individual Task";
+    }
+  }
+
+  if (Array.isArray(ret.subtasks)) {
+    ret.subtasks = ret.subtasks.map((s, idx) => {
+      const sId = s?._id ? s._id.toString() : s?.id || `st-${idx}`;
+      return {
+        id: sId,
+        _id: sId,
+        title: s?.title || "",
+        completed: Boolean(s?.completed),
+      };
+    });
+  }
+
+  if (Array.isArray(ret.assignees)) {
+    ret.assignees = ret.assignees.map((a) => {
+      if (a && typeof a === "object" && (a._id || a.id)) {
+        return {
+          id: a._id || a.id,
+          _id: a._id || a.id,
+          name: a.name,
+          email: a.email,
+          username: a.username,
+          avatar: a.avatar,
+          jobTitle: a.jobTitle || "",
+          role: a.role || "member",
+        };
+      }
+      return a;
+    });
+  }
+
+  if (Array.isArray(ret.attachments)) {
+    ret.attachments = ret.attachments.map((att, idx) => {
+      const attId = att?._id ? att._id.toString() : att?.id || `att-${idx}`;
+      const fSize = typeof att?.fileSize === "number" ? att.fileSize : 0;
+      const formattedSize =
+        att?.size || (fSize ? formatBytesHelper(fSize) : "");
+      const fName = att?.fileName || att?.name || "attachment";
+      const fUrl = att?.fileUrl || att?.url || "";
+      const fType = att?.fileType || att?.type || "document";
+      return {
+        id: attId,
+        _id: attId,
+        fileId: att?.fileId || "",
+        fileName: fName,
+        name: fName,
+        fileUrl: fUrl,
+        url: fUrl,
+        fileType: fType,
+        type: fType,
+        mimeType: att?.mimeType || "",
+        fileSize: fSize,
+        size: formattedSize,
+        thumbnailUrl: att?.thumbnailUrl || (fType === "image" ? fUrl : ""),
+        uploadedBy: att?.uploadedBy,
+        uploadedAt: att?.uploadedAt || new Date(),
+      };
+    });
+  }
+
+  if (ret.progress === undefined) {
+    if (!Array.isArray(ret.subtasks) || ret.subtasks.length === 0) {
+      const normalizedStatus = String(ret.status || "")
+        .trim()
+        .toUpperCase();
+      ret.progress =
+        normalizedStatus === "COMPLETED" || normalizedStatus === "DONE"
+          ? 100
+          : 0;
+    } else {
+      const completed = ret.subtasks.filter((s) => s.completed).length;
+      ret.progress = Math.round((completed / ret.subtasks.length) * 100);
+    }
+  }
+
+  return ret;
+};
 
 /**
  * @desc    Get tasks (filterable by project, status, priority, search, assignee)
@@ -42,8 +154,29 @@ import { recordTaskActivityLog } from "../services/adminMonitoring.service.js";
  */
 export const getTasks = async (req, res) => {
   try {
-    const projectId = req.params?.projectId || req.query?.projectId;
-    const { status, priority, search, assignee, scope, page, limit } = req.query || {};
+    const rawProjectId = req.params?.projectId ?? req.query?.projectId;
+    const projectId =
+      typeof rawProjectId === "string"
+        ? rawProjectId.trim()
+        : rawProjectId instanceof mongoose.Types.ObjectId
+          ? rawProjectId.toString()
+          : "";
+    const {
+      status: rawStatus,
+      priority: rawPriority,
+      search: rawSearch,
+      assignee: rawAssignee,
+      scope: rawScope,
+      isIndividual: rawIsIndividual,
+    } = req.query || {};
+
+    const status = typeof rawStatus === "string" ? rawStatus.trim() : "";
+    const priority = typeof rawPriority === "string" ? rawPriority.trim() : "";
+    const search = typeof rawSearch === "string" ? rawSearch.trim() : "";
+    const assignee = typeof rawAssignee === "string" ? rawAssignee.trim() : "";
+    const scope = typeof rawScope === "string" ? rawScope.trim() : "";
+    const isIndividualParam =
+      typeof rawIsIndividual === "string" ? rawIsIndividual.trim() : "";
 
     const query = {};
     const andConditions = [];
@@ -51,24 +184,24 @@ export const getTasks = async (req, res) => {
     if (
       projectId === "individual" ||
       projectId === "none" ||
-      req.query.isIndividual === "true"
+      isIndividualParam === "true"
     ) {
-      const individualBase = [{ project: null }, { project: { $exists: false } }];
-      if (req.user.role === "admin") {
+      const individualBase = [
+        { project: null },
+        { project: { $exists: false } },
+      ];
+      const enforcePersonal =
+        req.personalScope?.isPersonalScope ||
+        scope === "mine" ||
+        scope === "personal" ||
+        req.user.role !== "admin";
+      if (enforcePersonal) {
         andConditions.push({ $or: individualBase });
+        andConditions.push(
+          req.personalScope?.taskQuery || buildPersonalTaskQuery(req.user),
+        );
       } else {
-        // SEC-07: Non-admin users only see individual tasks they created or are assigned to
-        andConditions.push({
-          $or: individualBase,
-          $and: [
-            {
-              $or: [
-                { creator: req.user._id },
-                { assignees: req.user._id },
-              ],
-            },
-          ],
-        });
+        andConditions.push({ $or: individualBase });
       }
     } else if (projectId) {
       if (!mongoose.Types.ObjectId.isValid(projectId)) {
@@ -86,7 +219,10 @@ export const getTasks = async (req, res) => {
         });
       }
 
-      if (!canViewProject(project, req.user) && !project.isProjectMember?.(req.user._id, req.user.role)) {
+      if (
+        !canViewProject(project, req.user) &&
+        !project.isProjectMember?.(req.user._id, req.user.role)
+      ) {
         return res.status(403).json({
           success: false,
           message: "You are not authorized to view tasks in this project",
@@ -95,27 +231,45 @@ export const getTasks = async (req, res) => {
 
       query.project = projectId;
     } else {
-      // Find all projects accessible to the current user + include own individual tasks
-      if (req.user.role !== "admin" || scope === "accessible") {
+      // "projects" / "accessible" scope (e.g. Timeline "My Projects" tab):
+      // returns all tasks across projects where the user is a member/owner/manager.
+      // "mine" / "personal" (Dashboard, Tasks, "My Schedule"):
+      // strictly returns only tasks where user is creator or assignee (zero extra project query).
+      if (
+        req.personalScope?.isProjectTasksScope ||
+        scope === "projects" ||
+        scope === "accessible"
+      ) {
         const accessibleProjects = await ProjectModel.find(
-          buildPersonalProjectQuery(req.user)
-        ).select("_id");
+          req.personalScope?.projectQuery ||
+            buildPersonalProjectQuery(req.user),
+        )
+          .select("_id")
+          .lean();
 
         const accessibleIds = accessibleProjects.map((p) => p._id);
-        // SEC-02 & SEC-07: Combine project access list and individual task ownership into access control clause
         andConditions.push(buildAccessibleTaskQuery(accessibleIds, req.user));
+      } else if (
+        req.personalScope?.isPersonalScope ||
+        scope === "mine" ||
+        scope === "personal" ||
+        req.user.role !== "admin"
+      ) {
+        andConditions.push(
+          req.personalScope?.taskQuery || buildPersonalTaskQuery(req.user),
+        );
       }
     }
 
     // Status filter
     if (status && status !== "ALL") {
-      const normalized = escapeRegex(status.trim());
+      const normalized = escapeRegex(status);
       query.status = { $regex: new RegExp(`^${normalized}$`, "i") };
     }
 
     // Priority filter
     if (priority && priority !== "ALL") {
-      const normalized = escapeRegex(priority.trim());
+      const normalized = escapeRegex(priority);
       query.priority = { $regex: new RegExp(`^${normalized}$`, "i") };
     }
 
@@ -132,8 +286,8 @@ export const getTasks = async (req, res) => {
     }
 
     // Search filter (SEC-02: Never overwrite access control conditions; combine via $and)
-    if (search && search.trim()) {
-      const s = escapeRegex(search.trim());
+    if (search) {
+      const s = escapeRegex(search);
       andConditions.push({
         $or: [
           { title: { $regex: s, $options: "i" } },
@@ -149,23 +303,25 @@ export const getTasks = async (req, res) => {
     }
 
     // PERF-03: Paginate list query with sensible boundaries
-    const pageNum = Math.max(1, parseInt(page) || 1);
-    const limitNum =
-      req.query.limit !== undefined || req.query.page !== undefined
-        ? Math.min(100, Math.max(1, parseInt(limit) || 20))
-        : 100;
+    const { pageNum, limitNum, skip } = parsePagination(req.query);
 
-    const [total, tasks] = await Promise.all([
+    const [total, rawTasks] = await Promise.all([
       TaskModel.countDocuments(query),
       TaskModel.find(query)
+        .select(
+          "title description project projectName isIndividual status priority startDate dueDate completedAt estimatedTime creator assignees assignedTo tags subtasks attachments mentions comment order createdAt updatedAt",
+        )
         .populate("project", "name key color themeColor status category")
         .populate("creator", "name email avatar username jobTitle")
         .populate("assignees", "name email avatar username jobTitle role")
         .populate("mentions", "name email avatar username")
         .sort({ createdAt: -1 })
-        .skip((pageNum - 1) * limitNum)
-        .limit(limitNum),
+        .skip(skip)
+        .limit(limitNum)
+        .lean(),
     ]);
+
+    const tasks = (rawTasks || []).map(serializeLeanTask);
 
     return res.status(200).json({
       success: true,
@@ -205,7 +361,10 @@ export const getTaskById = async (req, res) => {
     }
 
     const task = await TaskModel.findById(taskId)
-      .populate("project", "name key color themeColor status category manager owner members")
+      .populate(
+        "project",
+        "name key color themeColor status category manager owner members",
+      )
       .populate("creator", "name email avatar username jobTitle")
       .populate("assignees", "name email avatar username jobTitle role")
       .populate("mentions", "name email avatar username");
@@ -263,9 +422,9 @@ export const createTask = async (req, res) => {
       attachments,
       comment,
       mentions,
-    } = req.body;
+    } = req.body || {};
 
-    if (!title || !title.trim()) {
+    if (typeof title !== "string" || !title.trim()) {
       return res.status(400).json({
         success: false,
         message: "Task title is required",
@@ -297,7 +456,10 @@ export const createTask = async (req, res) => {
         });
       }
 
-      if (!canViewProject(project, req.user) && !project.isProjectMember?.(req.user._id, req.user.role)) {
+      if (
+        !canViewProject(project, req.user) &&
+        !project.isProjectMember?.(req.user._id, req.user.role)
+      ) {
         return res.status(403).json({
           success: false,
           message: "You must be a member of this project to create tasks",
@@ -307,7 +469,8 @@ export const createTask = async (req, res) => {
       if (isProjectViewer(project, req.user)) {
         return res.status(403).json({
           success: false,
-          message: "Viewers have read-only permissions and cannot create tasks in this project.",
+          message:
+            "Viewers have read-only permissions and cannot create tasks in this project.",
         });
       }
 
@@ -319,7 +482,7 @@ export const createTask = async (req, res) => {
     const assigneeResolution = await resolveValidatedAssignees(
       assignees,
       projectMemberUserIds,
-      project?.name
+      project?.name,
     );
     if (assigneeResolution.errorMessage) {
       return res.status(400).json({
@@ -332,7 +495,7 @@ export const createTask = async (req, res) => {
     // Extract @mentions from description and combine with explicit mentions
     const textMentions = await extractMentions(
       description,
-      projectMemberUserIds
+      projectMemberUserIds,
     );
     const combinedMentions = new Set(textMentions);
 
@@ -370,7 +533,10 @@ export const createTask = async (req, res) => {
       : [];
 
     // Format & sanitize attachments
-    const attachmentValidation = sanitizeAttachmentsPayload(attachments, req.user._id);
+    const attachmentValidation = sanitizeAttachmentsPayload(
+      attachments,
+      req.user._id,
+    );
     if (attachmentValidation.errorMessage) {
       return res.status(400).json({
         success: false,
@@ -383,7 +549,9 @@ export const createTask = async (req, res) => {
       title: title.trim(),
       description: description || "",
       project: project ? project._id : null,
-      projectName: project ? project.name : (req.body.projectName || "Individual Task"),
+      projectName: project
+        ? project.name
+        : req.body.projectName || "Individual Task",
       isIndividual: !project,
       status: status || "TODO",
       priority: priority || "MEDIUM",
@@ -454,6 +622,10 @@ export const createTask = async (req, res) => {
       user: req.user,
     });
 
+    // Notify all assigned members of the new task (non-blocking;
+    // delivery failures never roll back the task creation).
+    notifyTaskCreated(populated || task, req.user, project, sanitizedAssignees);
+
     return res.status(201).json({
       success: true,
       message: "Task created successfully",
@@ -464,7 +636,7 @@ export const createTask = async (req, res) => {
     console.error("createTask error:", error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || "Server error creating task",
+      message: "Server error creating task",
     });
   }
 };
@@ -509,7 +681,7 @@ export const updateTask = async (req, res) => {
         project.manager?.toString(),
         project.owner?.toString(),
         ...(project.members || []).map((m) =>
-          (m.user?._id || m.user?.id || m.user || m.id || m._id)?.toString()
+          (m.user?._id || m.user?.id || m.user || m.id || m._id)?.toString(),
         ),
       ].filter(Boolean);
     }
@@ -517,16 +689,20 @@ export const updateTask = async (req, res) => {
     if (!canEditTask(task, req.user, project)) {
       return res.status(403).json({
         success: false,
-        message: project && isProjectViewer(project, req.user)
-          ? "Viewers have read-only permissions and cannot update tasks in this project."
-          : "You are not authorized to update this task. Members can only update tasks assigned to them or created by them.",
+        message:
+          project && isProjectViewer(project, req.user)
+            ? "Viewers have read-only permissions and cannot update tasks in this project."
+            : "You are not authorized to update this task. Members can only update tasks assigned to them or created by them.",
       });
     }
 
     const previousStatus = task.status;
     const previousPriority = task.priority;
+    const previousTitle = task.title;
+    const previousDescription = task.description;
+    const previousDueDate = task.dueDate;
     const previousAssignees = (task.assignees || []).map((a) =>
-      (a?._id || a?.id || a)?.toString()
+      (a?._id || a?.id || a)?.toString(),
     );
 
     // Validate title if updated
@@ -589,19 +765,25 @@ export const updateTask = async (req, res) => {
         rawTarget !== ""
       ) {
         if (typeof rawTarget === "object") {
-          normalizedTargetId = (rawTarget._id || rawTarget.id || rawTarget)?.toString();
+          normalizedTargetId = (
+            rawTarget._id ||
+            rawTarget.id ||
+            rawTarget
+          )?.toString();
         } else {
           normalizedTargetId = rawTarget.toString();
         }
       }
 
-      const currentProjId = (task.project?._id || task.project)?.toString() || null;
+      const currentProjId =
+        (task.project?._id || task.project)?.toString() || null;
 
       // Only enforce reassignment authorization if the project is actually changing
       if (currentProjId !== normalizedTargetId) {
         const isSystemAdmin = req.user.role === "admin";
         const isTaskCreator =
-          (task.creator?._id || task.creator)?.toString() === req.user._id.toString();
+          (task.creator?._id || task.creator)?.toString() ===
+          req.user._id.toString();
         const isProjectManager = project && canManageProject(project, req.user);
         if (!isSystemAdmin && !isTaskCreator && !isProjectManager) {
           return res.status(403).json({
@@ -658,7 +840,7 @@ export const updateTask = async (req, res) => {
       const assigneeResolution = await resolveValidatedAssignees(
         req.body.assignees,
         projectMemberUserIds,
-        project?.name
+        project?.name,
       );
       if (assigneeResolution.errorMessage) {
         return res.status(400).json({
@@ -671,7 +853,7 @@ export const updateTask = async (req, res) => {
 
       if (sanitized.length > 0) {
         const users = await UserModel.find({ _id: { $in: sanitized } }).select(
-          "name"
+          "name",
         );
         task.assignedTo = users.map((u) => u.name).join(", ");
       } else {
@@ -688,7 +870,7 @@ export const updateTask = async (req, res) => {
       const attachmentValidation = sanitizeAttachmentsPayload(
         req.body.attachments,
         req.user._id,
-        oldAttachments
+        oldAttachments,
       );
       if (attachmentValidation.errorMessage) {
         return res.status(400).json({
@@ -699,7 +881,9 @@ export const updateTask = async (req, res) => {
 
       const sanitizedAttachments = attachmentValidation.sanitized;
       const newFileIds = new Set(sanitizedAttachments.map((a) => a.fileId));
-      removedAttachmentFileIds = oldFileIds.filter((fId) => !newFileIds.has(fId));
+      removedAttachmentFileIds = oldFileIds.filter(
+        (fId) => !newFileIds.has(fId),
+      );
       task.attachments = sanitizedAttachments;
     }
 
@@ -725,7 +909,7 @@ export const updateTask = async (req, res) => {
     if (req.body.description !== undefined) {
       const textMentions = await extractMentions(
         req.body.description,
-        projectMemberUserIds
+        projectMemberUserIds,
       );
       const existingMentions = (task.mentions || []).map((m) => m.toString());
 
@@ -759,7 +943,10 @@ export const updateTask = async (req, res) => {
         saveErr.message?.includes("No matching document found") ||
         saveErr.message?.includes("version");
 
-      if (isVersionConflict && typeof TaskModel.findByIdAndUpdate === "function") {
+      if (
+        isVersionConflict &&
+        typeof TaskModel.findByIdAndUpdate === "function"
+      ) {
         await TaskModel.findByIdAndUpdate(task._id, {
           $set: {
             title: task.title,
@@ -792,7 +979,10 @@ export const updateTask = async (req, res) => {
       .populate("mentions", "name email avatar username");
 
     if (removedAttachmentFileIds.length > 0) {
-      await cleanupUnreferencedTaskFiles(removedAttachmentFileIds, "task update");
+      await cleanupUnreferencedTaskFiles(
+        removedAttachmentFileIds,
+        "task update",
+      );
     }
 
     const changeParts = [];
@@ -802,7 +992,8 @@ export const updateTask = async (req, res) => {
       changeParts.push(`Status: ${previousStatus} -> ${task.status}`);
     }
     if (req.body.priority !== undefined && task.priority !== previousPriority) {
-      if (activityAction === "TASK_UPDATED") activityAction = "TASK_PRIORITY_CHANGED";
+      if (activityAction === "TASK_UPDATED")
+        activityAction = "TASK_PRIORITY_CHANGED";
       changeParts.push(`Priority: ${previousPriority} -> ${task.priority}`);
     }
     if (req.body.assignees !== undefined) {
@@ -839,10 +1030,10 @@ export const updateTask = async (req, res) => {
     // Trigger non-blocking notifications for new assignees & status updates
     const currentUserId = req.user._id.toString();
     const updatedAssigneeIds = (task.assignees || []).map((a) =>
-      (a?._id || a?.id || a)?.toString()
+      (a?._id || a?.id || a)?.toString(),
     );
     const newlyAddedAssignees = updatedAssigneeIds.filter(
-      (id) => id && !previousAssignees.includes(id) && id !== currentUserId
+      (id) => id && !previousAssignees.includes(id) && id !== currentUserId,
     );
 
     const updateNotifications = [];
@@ -885,6 +1076,33 @@ export const updateTask = async (req, res) => {
     }
     await dispatchNotifications(updateNotifications);
 
+    // Notify relevant task members of meaningful changes, excluding the actor
+    // who performed the update (non-blocking; no changes = no email).
+    notifyTaskUpdated(
+      populated || task,
+      {
+        title: previousTitle,
+        description: previousDescription,
+        status: previousStatus,
+        priority: previousPriority,
+        dueDate: previousDueDate,
+      },
+      req.user,
+      project,
+      ["title", "description", "status", "priority", "dueDate"],
+      [...[currentUserId], ...newlyAddedAssignees],
+    );
+
+    // Notify only newly assigned members (non-blocking).
+    if (newlyAddedAssignees.length > 0) {
+      notifyTaskAssigned(
+        populated || task,
+        project,
+        req.user,
+        newlyAddedAssignees,
+      );
+    }
+
     return res.status(200).json({
       success: true,
       message: "Task updated successfully",
@@ -895,7 +1113,7 @@ export const updateTask = async (req, res) => {
     console.error("updateTask error:", error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || "Server error updating task",
+      message: "Server error updating task",
     });
   }
 };
@@ -924,7 +1142,9 @@ export const deleteTask = async (req, res) => {
       });
     }
 
-    const project = task.project ? await ProjectModel.findById(task.project) : null;
+    const project = task.project
+      ? await ProjectModel.findById(task.project)
+      : null;
 
     if (project && !canViewProject(project, req.user)) {
       return res.status(403).json({
@@ -936,7 +1156,8 @@ export const deleteTask = async (req, res) => {
     if (!canDeleteTask(task, req.user, project)) {
       return res.status(403).json({
         success: false,
-        message: "You can only delete your own task, or be an admin/project manager.",
+        message:
+          "You can only delete your own task, or be an admin/project manager.",
       });
     }
 
@@ -963,8 +1184,10 @@ export const deleteTask = async (req, res) => {
       entityType: "Task",
       taskId: task._id,
       taskTitle: task.title,
-      projectId: project ? project._id : (task.project || null),
-      projectName: project ? project.name : (task.projectName || "Individual Task"),
+      projectId: project ? project._id : task.project || null,
+      projectName: project
+        ? project.name
+        : task.projectName || "Individual Task",
       deletedBy: req.user._id,
       deletedByName: req.user.name || req.user.username || "Team Member",
       deletedByEmail: req.user.email || "",
@@ -990,7 +1213,7 @@ export const deleteTask = async (req, res) => {
     // Safely delete associated files from ImageKit if not referenced elsewhere
     await cleanupUnreferencedTaskFiles(
       taskAttachments.map((att) => att.fileId),
-      "task delete"
+      "task delete",
     );
 
     return res.status(200).json({
@@ -1048,11 +1271,12 @@ export const toggleSubtask = async (req, res) => {
     if (!canEditTask(task, req.user, task.project)) {
       return res.status(403).json({
         success: false,
-        message: task.project && isProjectViewer(task.project, req.user)
-          ? "Viewers have read-only permissions and cannot modify subtasks"
-          : task.project
-          ? "You are not authorized to modify subtasks in this project"
-          : "You are not authorized to modify subtasks on this individual task",
+        message:
+          task.project && isProjectViewer(task.project, req.user)
+            ? "Viewers have read-only permissions and cannot modify subtasks"
+            : task.project
+              ? "You are not authorized to modify subtasks in this project"
+              : "You are not authorized to modify subtasks on this individual task",
       });
     }
 
@@ -1074,7 +1298,7 @@ export const toggleSubtask = async (req, res) => {
       ) {
         await TaskModel.updateOne(
           { _id: taskId, "subtasks._id": subtaskId },
-          { $set: { "subtasks.$.completed": sub.completed } }
+          { $set: { "subtasks.$.completed": sub.completed } },
         );
       } else {
         throw saveErr;
@@ -1192,9 +1416,9 @@ export const getTaskComments = async (req, res) => {
 export const createTaskComment = async (req, res) => {
   try {
     const { taskId } = req.params;
-    const { content, mentions } = req.body;
+    const { content, mentions } = req.body || {};
 
-    if (!content || !content.trim()) {
+    if (typeof content !== "string" || !content.trim()) {
       return res.status(400).json({
         success: false,
         message: "Comment content is required",
@@ -1223,7 +1447,8 @@ export const createTaskComment = async (req, res) => {
       if (isProjectViewer(project, req.user)) {
         return res.status(403).json({
           success: false,
-          message: "Viewers have read-only permissions and cannot comment on tasks",
+          message:
+            "Viewers have read-only permissions and cannot comment on tasks",
         });
       }
 
@@ -1231,7 +1456,7 @@ export const createTaskComment = async (req, res) => {
         project.manager?.toString(),
         project.owner?.toString(),
         ...(project.members || []).map((m) =>
-          (m.user?._id || m.user?.id || m.user || m.id || m._id)?.toString()
+          (m.user?._id || m.user?.id || m.user || m.id || m._id)?.toString(),
         ),
       ].filter(Boolean);
     } else {
@@ -1244,10 +1469,7 @@ export const createTaskComment = async (req, res) => {
     }
 
     // Extract mentions from comment text
-    const textMentions = await extractMentions(
-      content,
-      projectMemberUserIds
-    );
+    const textMentions = await extractMentions(content, projectMemberUserIds);
     const combinedMentions = new Set(textMentions);
 
     if (Array.isArray(mentions) && mentions.length > 0) {
@@ -1322,7 +1544,7 @@ export const createTaskComment = async (req, res) => {
     console.error("createTaskComment error:", error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || "Server error posting comment",
+      message: "Server error posting comment",
     });
   }
 };
@@ -1375,10 +1597,16 @@ export const deleteTaskComment = async (req, res) => {
     }
 
     // SEC-03: Authorization check strictly enforced (author, admin, task creator, or project manager)
-    const isAuthor = (comment.author?._id || comment.author)?.toString() === req.user._id.toString();
+    const isAuthor =
+      (comment.author?._id || comment.author)?.toString() ===
+      req.user._id.toString();
     const isAdmin = req.user.role === "admin";
-    const isTaskCreator = (task.creator?._id || task.creator)?.toString() === req.user._id.toString();
-    const isProjectManager = Boolean(task.project && canManageProject(task.project, req.user));
+    const isTaskCreator =
+      (task.creator?._id || task.creator)?.toString() ===
+      req.user._id.toString();
+    const isProjectManager = Boolean(
+      task.project && canManageProject(task.project, req.user),
+    );
 
     if (!isAuthor && !isAdmin && !isTaskCreator && !isProjectManager) {
       return res.status(403).json({
@@ -1398,7 +1626,7 @@ export const deleteTaskComment = async (req, res) => {
     console.error("deleteTaskComment error:", error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || "Server error deleting comment",
+      message: "Server error deleting comment",
     });
   }
 };
@@ -1429,8 +1657,12 @@ export const clearTaskComments = async (req, res) => {
 
     // SEC-04: Enforce authorization - only admin, task creator, or project manager can clear discussion
     const isAdmin = req.user.role === "admin";
-    const isTaskCreator = (task.creator?._id || task.creator)?.toString() === req.user._id.toString();
-    const isProjectManager = Boolean(task.project && canManageProject(task.project, req.user));
+    const isTaskCreator =
+      (task.creator?._id || task.creator)?.toString() ===
+      req.user._id.toString();
+    const isProjectManager = Boolean(
+      task.project && canManageProject(task.project, req.user),
+    );
 
     if (!isAdmin && !isTaskCreator && !isProjectManager) {
       return res.status(403).json({
@@ -1449,7 +1681,7 @@ export const clearTaskComments = async (req, res) => {
     console.error("clearTaskComments error:", error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || "Server error clearing comments",
+      message: "Server error clearing comments",
     });
   }
 };
@@ -1530,7 +1762,10 @@ export const uploadTaskAttachments = async (req, res) => {
     const statusCode = error.statusCode || 500;
     return res.status(statusCode).json({
       success: false,
-      message: error.message || "Failed to upload attachments",
+      message:
+        statusCode >= 500
+          ? "Failed to upload attachments"
+          : error.message || "Failed to upload attachments",
     });
   }
 };
@@ -1627,9 +1862,10 @@ export const attachFilesToTask = async (req, res) => {
     if (!canEditTask(task, req.user, project)) {
       return res.status(403).json({
         success: false,
-        message: project && isProjectViewer(project, req.user)
-          ? "Viewers have read-only permissions and cannot attach files to tasks"
-          : "You are not authorized to attach files to this task",
+        message:
+          project && isProjectViewer(project, req.user)
+            ? "Viewers have read-only permissions and cannot attach files to tasks"
+            : "You are not authorized to attach files to this task",
       });
     }
 
@@ -1720,7 +1956,10 @@ export const attachFilesToTask = async (req, res) => {
     const statusCode = error.statusCode || 500;
     return res.status(statusCode).json({
       success: false,
-      message: error.message || "Failed to attach files to task",
+      message:
+        statusCode >= 500
+          ? "Failed to attach files to task"
+          : error.message || "Failed to attach files to task",
     });
   }
 };
@@ -1754,7 +1993,7 @@ export const deleteTaskAttachment = async (req, res) => {
       (a) =>
         a._id?.toString() === attachmentId ||
         a.fileId === attachmentId ||
-        a.id === attachmentId
+        a.id === attachmentId,
     );
 
     if (!targetAttachment) {
@@ -1771,22 +2010,28 @@ export const deleteTaskAttachment = async (req, res) => {
       if (!project || !canViewProject(project, req.user)) {
         return res.status(403).json({
           success: false,
-          message: "You are not authorized to delete attachments in this project",
+          message:
+            "You are not authorized to delete attachments in this project",
         });
       }
       if (isProjectViewer(project, req.user)) {
         return res.status(403).json({
           success: false,
-          message: "Viewers have read-only permissions and cannot delete attachments",
+          message:
+            "Viewers have read-only permissions and cannot delete attachments",
         });
       }
     }
 
     const isAdmin = req.user.role === "admin";
-    const isTaskCreator = (task.creator?._id || task.creator)?.toString() === req.user._id.toString();
+    const isTaskCreator =
+      (task.creator?._id || task.creator)?.toString() ===
+      req.user._id.toString();
     const isProjectManager = project && canManageProject(project, req.user);
     const isUploader =
-      (targetAttachment.uploadedBy?._id || targetAttachment.uploadedBy)?.toString() === req.user._id.toString();
+      (
+        targetAttachment.uploadedBy?._id || targetAttachment.uploadedBy
+      )?.toString() === req.user._id.toString();
 
     if (!isAdmin && !isTaskCreator && !isProjectManager && !isUploader) {
       return res.status(403).json({
@@ -1800,7 +2045,7 @@ export const deleteTaskAttachment = async (req, res) => {
 
     // Remove attachment from task document
     task.attachments = task.attachments.filter(
-      (a) => a._id?.toString() !== targetAttachment._id?.toString()
+      (a) => a._id?.toString() !== targetAttachment._id?.toString(),
     );
 
     try {
@@ -1833,7 +2078,7 @@ export const deleteTaskAttachment = async (req, res) => {
       } catch (imgKitErr) {
         console.warn(
           `ImageKit deletion failed for attachment ${fileIdToDelete}:`,
-          imgKitErr.message
+          imgKitErr.message,
         );
       }
     }
@@ -1854,7 +2099,7 @@ export const deleteTaskAttachment = async (req, res) => {
     console.error("deleteTaskAttachment error:", error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || "Server error deleting attachment",
+      message: "Server error deleting attachment",
     });
   }
 };
@@ -1880,7 +2125,9 @@ export const deleteOrphanAttachment = async (req, res) => {
     if (!authCheck.authorized) {
       return res.status(403).json({
         success: false,
-        message: authCheck.reason || "You are not authorized to delete this attachment",
+        message:
+          authCheck.reason ||
+          "You are not authorized to delete this attachment",
       });
     }
 
@@ -1891,7 +2138,7 @@ export const deleteOrphanAttachment = async (req, res) => {
 
     if (referencingTask) {
       referencingTask.attachments = referencingTask.attachments.filter(
-        (a) => a.fileId !== fileId
+        (a) => a.fileId !== fileId,
       );
       await referencingTask.save();
     }
@@ -1913,7 +2160,7 @@ export const deleteOrphanAttachment = async (req, res) => {
     console.error("deleteOrphanAttachment error:", error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || "Failed to delete attachment",
+      message: "Failed to delete attachment",
     });
   }
 };

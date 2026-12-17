@@ -20,6 +20,55 @@ import {
   isProjectViewer,
   buildPersonalProjectQuery,
 } from "../services/policy.service.js";
+import {
+  notifyProjectCreated,
+  notifyProjectUpdated,
+  notifyProjectMemberAdded,
+} from "../services/project-notification-email.service.js";
+
+/**
+ * Pure JS serializer replicating projectSchema.toJSON for .lean() documents
+ */
+export const serializeLeanProject = (doc) => {
+  if (!doc || typeof doc !== "object") return doc;
+  if (typeof doc.toJSON === "function") return doc.toJSON();
+
+  const ret = { ...doc };
+  ret.id = ret.id || ret._id;
+  ret.themeColor = ret.themeColor || ret.color || "#4361EE";
+  ret.color = ret.color || ret.themeColor || "#4361EE";
+  if (Array.isArray(ret.members)) {
+    ret.members = ret.members
+      .filter((m) => m && m.user !== null)
+      .map((m) => {
+      if (m && m.user && typeof m.user === "object") {
+        const rawTags = normalizeMemberTags(m);
+        const displayRole = Array.isArray(m.projectRole)
+          ? m.projectRole.join(", ")
+          : typeof m.projectRole === "string"
+          ? m.projectRole
+          : rawTags.join(", ");
+
+        return {
+          id: m.user._id || m.user.id,
+          _id: m.user._id || m.user.id,
+          name: m.user.name,
+          email: m.user.email,
+          username: m.user.username,
+          avatar: m.user.avatar,
+          role: m.role || "Member",
+          projectRole: displayRole,
+          projectRoles: rawTags,
+          tags: rawTags,
+          joinedAt: m.joinedAt,
+          user: m.user,
+        };
+      }
+      return m;
+    });
+  }
+  return ret;
+};
 
 /**
  * Helper to compute task statistics for projects
@@ -53,7 +102,7 @@ const attachTaskStats = async (projects) => {
   });
 
   return projects.map((project) => {
-    const json = project.toJSON ? project.toJSON() : project;
+    const json = serializeLeanProject(project);
     const stat = statsMap.get(project._id.toString()) || {
       totalTasks: 0,
       completedTasks: 0,
@@ -93,9 +142,9 @@ export const createProject = async (req, res) => {
       endDate,
       budget,
       members,
-    } = req.body;
+    } = req.body || {};
 
-    if (!name || !name.trim()) {
+    if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
         success: false,
         message: "Project name is required",
@@ -189,6 +238,10 @@ export const createProject = async (req, res) => {
       category: "Projects",
     });
 
+    // Notify all project members of the new project (non-blocking;
+    // delivery failures never roll back the project creation).
+    notifyProjectCreated(populated, req.user);
+
     return res.status(201).json({
       success: true,
       message: "Project created successfully",
@@ -199,7 +252,7 @@ export const createProject = async (req, res) => {
     console.error("createProject error:", error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || "Server error creating project",
+      message: "Server error creating project",
     });
   }
 };
@@ -211,37 +264,58 @@ export const createProject = async (req, res) => {
  */
 export const getProjects = async (req, res) => {
   try {
-    const { search, status, category, priority, sort, scope, page, limit } = req.query || {};
+    const {
+      search: rawSearch,
+      status: rawStatus,
+      category: rawCategory,
+      priority: rawPriority,
+      sort: rawSort,
+      scope: rawScope,
+    } = req.query || {};
+
+    const search = typeof rawSearch === "string" ? rawSearch.trim() : "";
+    const status = typeof rawStatus === "string" ? rawStatus.trim() : "";
+    const category = typeof rawCategory === "string" ? rawCategory.trim() : "";
+    const priority = typeof rawPriority === "string" ? rawPriority.trim() : "";
+    const sort = typeof rawSort === "string" ? rawSort.trim() : "";
+    const scope = typeof rawScope === "string" ? rawScope.trim() : "";
 
     let query = {};
 
-    // When scope=mine/personal, enforce personal membership even for Admin & Manager.
+    // When scope=mine/personal/accessible, enforce personal membership even for Admin & Manager.
     // Otherwise admins see all; managers & members only see projects they manage/own/belong to.
-    if (scope === "mine" || scope === "personal" || req.user.role !== "admin") {
-      query = buildPersonalProjectQuery(req.user);
+    if (
+      req.personalScope?.isPersonalScope ||
+      req.personalScope?.isProjectTasksScope ||
+      scope === "mine" ||
+      scope === "personal" ||
+      scope === "accessible" ||
+      req.user.role !== "admin"
+    ) {
+      query = req.personalScope?.projectQuery || buildPersonalProjectQuery(req.user);
     }
 
     // Status filter
     if (status && status !== "ALL") {
-      const normalizedStatus = escapeRegex(status.trim());
+      const normalizedStatus = escapeRegex(status);
       query.status = { $regex: new RegExp(`^${normalizedStatus}$`, "i") };
     }
 
     // Category filter
     if (category && category !== "ALL") {
-      const normalizedCategory = escapeRegex(category.trim());
+      const normalizedCategory = escapeRegex(category);
       query.category = { $regex: new RegExp(normalizedCategory, "i") };
     }
 
     // Priority filter
     if (priority && priority !== "ALL") {
-      const normalizedPriority = escapeRegex(priority.trim());
+      const normalizedPriority = escapeRegex(priority);
       query.priority = { $regex: new RegExp(`^${normalizedPriority}$`, "i") };
     }
 
     // Search filter
-    if (search && search.trim()) {
-      const s = escapeRegex(search.trim());
+    if (search) {
+      const s = escapeRegex(search);
       query.$and = query.$and || [];
       query.$and.push({
         $or: [
@@ -264,12 +338,16 @@ export const getProjects = async (req, res) => {
     const [total, projects] = await Promise.all([
       ProjectModel.countDocuments(query),
       ProjectModel.find(query)
+        .select(
+          "name key description category status priority color themeColor manager owner members coverImage coverImageFileId startDate dueDate endDate progress budget createdAt updatedAt"
+        )
         .populate("manager", "name email avatar username jobTitle")
         .populate("owner", "name email avatar username jobTitle")
         .populate("members.user", "name email avatar username jobTitle")
         .sort(sortOption)
         .skip(skip)
-        .limit(limitNum),
+        .limit(limitNum)
+        .lean(),
     ]);
 
     const enriched = await attachTaskStats(projects);
@@ -402,6 +480,12 @@ export const updateProject = async (req, res) => {
       "endDate",
       "budget",
     ];
+
+    // Capture previous values for meaningful-change email notifications.
+    const previousValues = {};
+    for (const field of allowedUpdates) {
+      previousValues[field] = project[field];
+    }
 
     allowedUpdates.forEach((field) => {
       if (req.body[field] !== undefined) {
@@ -554,6 +638,17 @@ export const updateProject = async (req, res) => {
 
     const [enriched] = await attachTaskStats([populated]);
 
+    // Notify members of meaningful project changes (non-blocking;
+    // no changes = no email; delivery failures never roll back the update).
+    notifyProjectUpdated(populated, previousValues, req.user, [
+      "name",
+      "description",
+      "status",
+      "priority",
+      "dueDate",
+      "budget",
+    ], [req.user._id.toString()]);
+
     return res.status(200).json({
       success: true,
       message: "Project updated successfully",
@@ -564,7 +659,7 @@ export const updateProject = async (req, res) => {
     console.error("updateProject error:", error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || "Server error updating project",
+      message: "Server error updating project",
     });
   }
 };
@@ -731,7 +826,7 @@ export const addProjectMember = async (req, res) => {
   try {
     const projectId = req.params.projectId || req.params.id;
     const { userId, email, role = "Member", projectRole = "Contributor" } =
-      req.body;
+      req.body || {};
 
     if (!mongoose.Types.ObjectId.isValid(projectId)) {
       return res.status(400).json({
@@ -759,7 +854,7 @@ export const addProjectMember = async (req, res) => {
     let targetUser = null;
     if (userId && mongoose.Types.ObjectId.isValid(userId)) {
       targetUser = await UserModel.findById(userId);
-    } else if (email) {
+    } else if (typeof email === "string" && email.trim()) {
       targetUser = await UserModel.findOne({
         email: email.trim().toLowerCase(),
       });
@@ -787,8 +882,9 @@ export const addProjectMember = async (req, res) => {
 
     // Validate role
     const validRoles = ["Owner", "Admin", "Member", "Viewer"];
+    const safeRole = typeof role === "string" ? role.toLowerCase().trim() : "";
     const matchedRole = validRoles.find(
-      (r) => r.toLowerCase() === (role || "").toLowerCase().trim()
+      (r) => r.toLowerCase() === safeRole
     );
     const assignedRole = matchedRole || "Member";
 
@@ -855,6 +951,15 @@ export const addProjectMember = async (req, res) => {
       "name email avatar username jobTitle"
     );
 
+    // Notify only the newly added member (non-blocking;
+    // delivery failures never roll back the member addition).
+    notifyProjectMemberAdded(
+      updatedProject,
+      { user: targetUser },
+      req.user,
+      assignedRole,
+    );
+
     const json = updatedProject.toJSON();
     const addedMember = json.members.find(
       (m) => (m.id || m._id).toString() === targetUser._id.toString()
@@ -871,7 +976,7 @@ export const addProjectMember = async (req, res) => {
     console.error("addProjectMember error:", error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || "Server error adding member to project",
+      message: "Server error adding member to project",
     });
   }
 };
@@ -885,7 +990,7 @@ export const updateProjectMemberRole = async (req, res) => {
   try {
     const projectId = req.params.projectId || req.params.id;
     const userId = req.params.userId || req.params.memberId;
-    const { role, projectRole } = req.body;
+    const { role, projectRole } = req.body || {};
 
     if (
       !mongoose.Types.ObjectId.isValid(projectId) ||
@@ -936,9 +1041,10 @@ export const updateProjectMemberRole = async (req, res) => {
       );
 
     const validRoles = ["Owner", "Admin", "Member", "Viewer"];
-    const matchedRole = role
-      ? validRoles.find((r) => r.toLowerCase() === role.toLowerCase().trim())
-      : null;
+    const matchedRole =
+      typeof role === "string" && role.trim()
+        ? validRoles.find((r) => r.toLowerCase() === role.toLowerCase().trim())
+        : null;
 
     // Prevent project Admins from assigning "Owner"
     if (matchedRole === "Owner" && !isPlatformAdmin && !isOwner) {
@@ -1003,7 +1109,7 @@ export const updateProjectMemberRole = async (req, res) => {
     console.error("updateProjectMemberRole error:", error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || "Server error updating member role",
+      message: "Server error updating member role",
     });
   }
 };
@@ -1076,8 +1182,10 @@ export const removeProjectMember = async (req, res) => {
     }
 
     project.members = project.members.filter((m) => {
+      if (!m || !m.user) return false;
       const uid = m.user?._id?.toString() || m.user?.toString();
-      return uid !== userId.toString();
+      const subdocId = m._id?.toString();
+      return uid !== userId.toString() && subdocId !== userId.toString();
     });
 
     await project.save();
@@ -1103,7 +1211,7 @@ export const removeProjectMember = async (req, res) => {
     console.error("removeProjectMember error:", error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || "Server error removing member from project",
+      message: "Server error removing member from project",
     });
   }
 };
@@ -1116,7 +1224,7 @@ export const removeProjectMember = async (req, res) => {
 export const getEligibleMembers = async (req, res) => {
   try {
     const projectId = req.params.projectId || req.params.id;
-    const { search } = req.query;
+    const { search } = req.query || {};
 
     if (!mongoose.Types.ObjectId.isValid(projectId)) {
       return res.status(400).json({
@@ -1150,7 +1258,7 @@ export const getEligibleMembers = async (req, res) => {
       isActive: true,
     };
 
-    if (search && search.trim()) {
+    if (typeof search === "string" && search.trim()) {
       const s = escapeRegex(search.trim());
       query.$or = [
         { name: { $regex: s, $options: "i" } },

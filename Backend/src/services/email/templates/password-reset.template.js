@@ -28,7 +28,9 @@ export const forgotPasswordTemplate = ({
       message: `This link expires in <strong>${safeMinutes} minutes</strong> and can only be used once.`,
     })}
     ${renderButtonGroup({
-      buttons: [{ href: resetUrl, label: "Reset Password", variant: "primary" }],
+      buttons: [
+        { href: resetUrl, label: "Reset Password", variant: "primary" },
+      ],
     })}
     ${renderFallbackLinkBox({ url: resetUrl })}
     <p style="margin: 18px 0 0 0; font-size: 12.5px; color: ${BRAND_COLORS.muted}; line-height: 1.5;">
@@ -43,7 +45,6 @@ export const forgotPasswordTemplate = ({
     preheader: `Reset your ${BRAND.PRODUCT_NAME} password within ${expiresMinutes} minutes.`,
     badge: { label: "Security", tone: "warning" },
     bodyHtml,
-    footerNote: "If you didn't request a password reset, you can safely ignore this email. Your password will remain unchanged.",
     isAuth: true,
   });
 };

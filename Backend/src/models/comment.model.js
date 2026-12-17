@@ -6,7 +6,6 @@ const commentSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Task",
       required: true,
-      index: true,
     },
     project: {
       type: mongoose.Schema.Types.ObjectId,
@@ -60,6 +59,7 @@ commentSchema.set("toJSON", {
 });
 
 commentSchema.index({ task: 1, createdAt: 1 });
+commentSchema.index({ author: 1, createdAt: -1 });
 
 const CommentModel = mongoose.model("Comment", commentSchema);
 

@@ -264,6 +264,9 @@ export const loginWithGoogle = async (credential) => {
 
   if (user) {
     await validateUserLoginEligibility(user, cleanEmail);
+    if (!user.avatar && googleUser.avatar) {
+      user.avatar = googleUser.avatar;
+    }
     const session = await finalizeUserSession(user, cleanEmail);
     return { ...session, isNewUser: false };
   }

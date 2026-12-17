@@ -134,7 +134,6 @@ const taskSchema = new mongoose.Schema(
       ref: "Project",
       required: false,
       default: null,
-      index: true,
     },
     projectName: {
       type: String,
@@ -160,7 +159,6 @@ const taskSchema = new mongoose.Schema(
         "Done",
       ],
       default: "TODO",
-      index: true,
     },
     priority: {
       type: String,
@@ -333,10 +331,16 @@ taskSchema.pre("save", function (next) {
   next();
 });
 
-taskSchema.index({ creator: 1 });
-taskSchema.index({ assignees: 1 });
-taskSchema.index({ "attachments.fileId": 1 });
+taskSchema.index({ assignees: 1, status: 1, dueDate: 1 });
+taskSchema.index({ creator: 1, status: 1, dueDate: 1 });
+taskSchema.index({ project: 1, status: 1, dueDate: 1 });
+taskSchema.index({ status: 1, dueDate: 1 });
+taskSchema.index({ assignees: 1, updatedAt: -1 });
+taskSchema.index({ creator: 1, updatedAt: -1 });
 taskSchema.index({ project: 1, createdAt: -1 });
+taskSchema.index({ createdAt: -1 });
+taskSchema.index({ assignedTo: 1 });
+taskSchema.index({ "attachments.fileId": 1 });
 
 const TaskModel = mongoose.model("Task", taskSchema);
 

@@ -263,7 +263,9 @@ projectSchema.set("toJSON", {
     ret.themeColor = ret.themeColor || ret.color || "#4361EE";
     ret.color = ret.color || ret.themeColor || "#4361EE";
     if (Array.isArray(ret.members)) {
-      ret.members = ret.members.map((m) => {
+      ret.members = ret.members
+        .filter((m) => m && m.user !== null)
+        .map((m) => {
         if (m.user && typeof m.user === "object") {
           const rawTags = normalizeMemberTags(m);
 
@@ -296,10 +298,11 @@ projectSchema.set("toJSON", {
 });
 
 const ProjectModel = (() => {
-  projectSchema.index({ manager: 1 });
-  projectSchema.index({ owner: 1 });
-  projectSchema.index({ "members.user": 1 });
+  projectSchema.index({ manager: 1, updatedAt: -1 });
+  projectSchema.index({ owner: 1, updatedAt: -1 });
+  projectSchema.index({ "members.user": 1, updatedAt: -1 });
   projectSchema.index({ status: 1, createdAt: -1 });
+  projectSchema.index({ createdAt: -1 });
   projectSchema.index({ coverImageFileId: 1 }, { sparse: true });
   return mongoose.model("Project", projectSchema);
 })();

@@ -20,7 +20,6 @@ const taskLogSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Task",
       required: true,
-      index: true,
     },
     taskTitle: {
       type: String,
@@ -31,7 +30,6 @@ const taskLogSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Project",
       default: null,
-      index: true,
     },
     projectName: {
       type: String,
@@ -68,7 +66,6 @@ const taskLogSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
     performedByName: {
       type: String,
@@ -83,7 +80,6 @@ const taskLogSchema = new mongoose.Schema(
     timestamp: {
       type: Date,
       default: Date.now,
-      index: true,
     },
   },
   {
@@ -94,6 +90,9 @@ const taskLogSchema = new mongoose.Schema(
 );
 
 taskLogSchema.index({ projectId: 1, timestamp: -1 });
+taskLogSchema.index({ performedBy: 1, timestamp: -1 });
+taskLogSchema.index({ taskId: 1, timestamp: -1 });
+taskLogSchema.index({ timestamp: -1 });
 
 const TaskLogModel = mongoose.model("TaskLog", taskLogSchema);
 

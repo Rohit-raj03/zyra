@@ -4,6 +4,8 @@ import AuditLogModel from "../models/auditLog.model.js";
 import TaskModel from "../models/task.model.js";
 import CommentModel from "../models/comment.model.js";
 import { parsePagination } from "../utils/controller.util.js";
+import { SOCKET_EVENTS } from "../socket/socket.events.js";
+import { emitToUser } from "../socket/socket.service.js";
 
 /**
  * @desc    Get current user's notifications
@@ -265,6 +267,8 @@ export const markNotificationAsRead = async (req, res) => {
       });
     }
 
+    emitToUser(req.user._id, SOCKET_EVENTS.NOTIFICATION_READ, { id });
+
     return res.status(200).json({
       success: true,
       notification,
@@ -290,6 +294,10 @@ export const markAllNotificationsAsRead = async (req, res) => {
       { recipient: req.user._id, isRead: false, isDeleted: { $ne: true } },
       { $set: { isRead: true, readAt: new Date() } }
     );
+
+    emitToUser(req.user._id, SOCKET_EVENTS.NOTIFICATION_READ_ALL, {
+      readAt: new Date().toISOString(),
+    });
 
     return res.status(200).json({
       success: true,
@@ -337,6 +345,11 @@ export const dismissNotification = async (req, res) => {
       recipient: req.user._id,
       isDeleted: { $ne: true },
       isRead: false,
+    });
+
+    emitToUser(req.user._id, SOCKET_EVENTS.NOTIFICATION_DELETED, {
+      id,
+      unreadCount,
     });
 
     return res.status(200).json({
