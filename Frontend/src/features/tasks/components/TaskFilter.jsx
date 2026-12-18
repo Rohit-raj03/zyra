@@ -13,6 +13,7 @@ export const TaskFilter = ({ currentFilter, onFilterChange }) => {
   const filterOptions = [
     { id: "ALL", label: "All Tasks" },
     { id: "INDIVIDUAL", label: "Self / Individual" },
+    { id: "OVERDUE", label: "Overdue" },
     ...Object.values(TASK_STATUS).map((status) => ({
       id: status,
       label: STATUS_LABELS[status] || status.replace("_", " "),
@@ -25,7 +26,8 @@ export const TaskFilter = ({ currentFilter, onFilterChange }) => {
       activeTab={currentFilter}
       onChange={onFilterChange}
       ariaLabel="Filter tasks by status"
-      className="w-fit"
+      scrollable
+      className="md:w-fit"
     />
   );
 };

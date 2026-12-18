@@ -11,7 +11,7 @@ export const Badge = ({ children, variant = "default", className = "" }) => {
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-xs font-semibold ${
+      className={`inline-flex items-center whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full border text-xs font-semibold ${
         variants[variant] || variants.default
       } ${className}`}
     >

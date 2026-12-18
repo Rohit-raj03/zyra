@@ -40,6 +40,12 @@
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
   body {
     @apply font-sans text-slate-900 bg-surface-page antialiased;
   }
@@ -316,4 +322,13 @@
 
 .animate-toast-progress-running {
   animation-play-state: running;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

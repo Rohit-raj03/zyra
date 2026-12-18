@@ -168,6 +168,7 @@ export const getTasks = async (req, res) => {
       assignee: rawAssignee,
       scope: rawScope,
       isIndividual: rawIsIndividual,
+      overdue: rawOverdue,
     } = req.query || {};
 
     const status = typeof rawStatus === "string" ? rawStatus.trim() : "";
@@ -177,6 +178,8 @@ export const getTasks = async (req, res) => {
     const scope = typeof rawScope === "string" ? rawScope.trim() : "";
     const isIndividualParam =
       typeof rawIsIndividual === "string" ? rawIsIndividual.trim() : "";
+    const isOverdueParam =
+      typeof rawOverdue === "string" ? rawOverdue.trim() : "";
 
     const query = {};
     const andConditions = [];
@@ -261,8 +264,15 @@ export const getTasks = async (req, res) => {
       }
     }
 
-    // Status filter
-    if (status && status !== "ALL") {
+    // Overdue or Status filter
+    if (isOverdueParam === "true" || status.toUpperCase() === "OVERDUE") {
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+      andConditions.push({
+        dueDate: { $lt: startOfToday, $ne: null },
+        status: { $nin: ["COMPLETED", "completed", "DONE", "done"] },
+      });
+    } else if (status && status !== "ALL") {
       const normalized = escapeRegex(status);
       query.status = { $regex: new RegExp(`^${normalized}$`, "i") };
     }

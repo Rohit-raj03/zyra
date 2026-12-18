@@ -45,9 +45,11 @@ export const TasksPage = () => {
         limit,
         ...(filter === "INDIVIDUAL"
           ? { isIndividual: "true" }
-          : filter && filter !== "ALL"
-            ? { status: filter }
-            : {}),
+          : filter === "OVERDUE"
+            ? { overdue: "true" }
+            : filter && filter !== "ALL"
+              ? { status: filter }
+              : {}),
       };
       const res = await taskService.getTasks(params, { signal });
       const items = res?.tasks || res?.data || [];
@@ -118,13 +120,17 @@ export const TasksPage = () => {
       />
 
       {/* Toolbar: Segmented Filter Tabs + Grid/List ViewToggle */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <TaskFilter currentFilter={filter} onFilterChange={setFilter} />
-        <ViewToggle
-          value={viewMode}
-          onChange={handleViewModeChange}
-          ariaLabel="Tasks view mode"
-        />
+      <div className="flex items-center justify-between gap-2 md:gap-3 min-w-0">
+        <div className="flex-1 min-w-0">
+          <TaskFilter currentFilter={filter} onFilterChange={setFilter} />
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <ViewToggle
+            value={viewMode}
+            onChange={handleViewModeChange}
+            ariaLabel="Tasks view mode"
+          />
+        </div>
       </div>
 
       {error && (

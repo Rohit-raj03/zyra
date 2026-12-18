@@ -83,7 +83,7 @@ export const TaskCard = ({ task, viewMode = "grid", onClick }) => {
         tabIndex={0}
         onClick={onClick}
         onKeyDown={handleKeyDown}
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-4 rounded-xl bg-surface-card border border-border-default shadow-(--shadow-card) hover:border-primary/40 hover:bg-surface-input/60 transition-all duration-150 ease-out cursor-pointer group focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
+        className="w-full max-w-full min-w-0 box-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-4 rounded-xl bg-surface-card border border-border-default shadow-(--shadow-card) hover:border-primary/40 hover:bg-surface-input/60 transition-all duration-150 ease-out cursor-pointer group focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
       >
         {/* Left: Status Icon + Title + Metadata */}
         <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -166,7 +166,7 @@ export const TaskCard = ({ task, viewMode = "grid", onClick }) => {
                 {task.priority}
               </Badge>
             </div>
-            <div className="w-24 flex justify-start sm:justify-center">
+            <div className="min-w-28 flex justify-start sm:justify-center">
               <Badge variant={getStatusBadgeVariant(task.status)}>
                 {statusLabel}
               </Badge>
@@ -193,7 +193,7 @@ export const TaskCard = ({ task, viewMode = "grid", onClick }) => {
       tabIndex={0}
       onClick={onClick}
       onKeyDown={handleKeyDown}
-      className="p-5 bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) hover:border-primary/40 hover:shadow-(--shadow-card-hover) transition-all duration-150 ease-out cursor-pointer group flex flex-col justify-between focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
+      className="w-full max-w-full min-w-0 box-border p-5 bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) hover:border-primary/40 hover:shadow-(--shadow-card-hover) transition-all duration-150 ease-out cursor-pointer group flex flex-col justify-between focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
     >
       <div>
         <div className="flex items-center justify-between gap-2 mb-3">
