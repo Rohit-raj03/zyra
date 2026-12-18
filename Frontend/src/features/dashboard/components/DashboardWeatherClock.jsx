@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { memo, useState, useEffect, useMemo } from "react";
 import { CloudOff, RefreshCw, MapPin } from "lucide-react";
 import { Button } from "../../../shared/components/ui/Button.jsx";
 import { useWeather } from "../hooks/useWeather.js";
 import { useWeatherSkyBg } from "../../../shared/utils/weatherSkyBg.js";
 import "./DashboardWeatherClock.css";
 
-function LiveClock() {
+function LiveClock({ tzId }) {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -13,17 +13,35 @@ function LiveClock() {
     return () => clearInterval(id);
   }, []);
 
-  const timeStr = now.toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
+  const tzOpt = tzId ? { timeZone: tzId } : {};
 
-  const dateStr = now.toLocaleDateString("en-US", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
+  let timeStr;
+  let dateStr;
+  try {
+    timeStr = now.toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+      ...tzOpt,
+    });
+    dateStr = now.toLocaleDateString("en-US", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      ...tzOpt,
+    });
+  } catch {
+    timeStr = now.toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+    dateStr = now.toLocaleDateString("en-US", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    });
+  }
 
   return (
     <div className="text-right shrink-0">
@@ -37,10 +55,12 @@ function LiveClock() {
   );
 }
 
-// Weather condition + Day/Night dono combine karke exact sky state return karna
-// `deviceIsNight` sirf tab use hota jab weather payload me day/flag hi na ho
-// (purana cached entry). Naya data hamesha API ke `isDay` ko prefer karta hai,
-// kyunki wo us location ke hisaab se hota hai jiska weather fetch hua hai.
+const SKY_CONDITIONS = new Set(["clear", "cloudy", "rain", "snow", "storm"]);
+
+// Weather condition + Day/Night dono combine karke exact sky state return karna.
+// `condition` useWeather ke mapWeatherCode se aata hai, isliye icon aur backdrop
+// hamesha same local weather response se derive hote hain. `deviceIsNight` sirf
+// tab use hota hai jab payload me day/night flag hi na ho.
 function getSkyType(weather, deviceIsNight = false) {
   if (!weather) return null;
   const raw = `${weather.icon || ""} ${weather.label || ""}`.toLowerCase();
@@ -57,36 +77,42 @@ function getSkyType(weather, deviceIsNight = false) {
       ? !dayFlag
       : raw.includes("night") || raw.includes("moon") || deviceIsNight;
 
-  if (
-    raw.includes("thunder") ||
-    raw.includes("storm") ||
-    raw.includes("lightning")
-  ) {
-    return isNight ? "storm-night" : "storm";
+  let condition = String(weather.condition || "").toLowerCase();
+  if (!SKY_CONDITIONS.has(condition)) {
+    if (
+      raw.includes("thunder") ||
+      raw.includes("storm") ||
+      raw.includes("lightning")
+    ) {
+      condition = "storm";
+    } else if (raw.includes("snow") || raw.includes("sleet")) {
+      condition = "snow";
+    } else if (
+      raw.includes("rain") ||
+      raw.includes("drizzle") ||
+      raw.includes("shower")
+    ) {
+      condition = "rain";
+    } else if (
+      raw.includes("cloud") ||
+      raw.includes("overcast") ||
+      raw.includes("fog") ||
+      raw.includes("mist") ||
+      raw.includes("haze")
+    ) {
+      condition = "cloudy";
+    } else {
+      condition = "clear";
+    }
   }
-  if (
-    raw.includes("snow") ||
-    raw.includes("sleet")
-  ) {
-    return isNight ? "snow-night" : "snow";
-  }
-  if (
-    raw.includes("rain") ||
-    raw.includes("drizzle") ||
-    raw.includes("shower")
-  ) {
-    return isNight ? "rain-night" : "rain";
-  }
-  if (
-    raw.includes("cloud") ||
-    raw.includes("overcast") ||
-    raw.includes("fog") ||
-    raw.includes("mist") ||
-    raw.includes("haze")
-  ) {
-    return isNight ? "cloudy-night" : "cloudy";
-  }
-  return isNight ? "night" : "clear";
+
+  return condition === "clear"
+    ? isNight
+      ? "night"
+      : "clear"
+    : isNight
+      ? `${condition}-night`
+      : condition;
 }
 
 const RAIN_DROPS = Array.from({ length: 14 }, (_, i) => ({
@@ -101,6 +127,84 @@ const SNOW_FLAKES = Array.from({ length: 12 }, (_, i) => ({
   "--size": `${4 + ((i * 3) % 4)}px`,
 }));
 
+const RainStreaks = () => (
+  <span className="wx-banner-rain">
+    {RAIN_DROPS.map((style, idx) => (
+      <span key={idx} style={style} />
+    ))}
+  </span>
+);
+
+const SnowFlurries = () => (
+  <span className="wx-banner-snow">
+    {SNOW_FLAKES.map((style, idx) => (
+      <span key={idx} style={style} />
+    ))}
+  </span>
+);
+
+// Static layer content per sky condition. Only the active layer is mounted,
+// keeping the DOM small and parent re-renders cheap.
+const SKY_LAYERS = {
+  clear: (
+    <>
+      <span className="wx-banner-blob wx-banner-blob--cool" />
+      <span className="wx-banner-blob wx-banner-blob--glow" />
+    </>
+  ),
+  night: (
+    <>
+      <span className="wx-banner-stars" />
+      <span className="wx-banner-blob wx-banner-blob--moon" />
+    </>
+  ),
+  cloudy: <span className="wx-banner-blob wx-banner-blob--cloud" />,
+  "cloudy-night": (
+    <>
+      <span className="wx-banner-blob wx-banner-blob--night-cloud" />
+      <span className="wx-banner-blob wx-banner-blob--moon" />
+    </>
+  ),
+  rain: (
+    <>
+      <span className="wx-banner-blob wx-banner-blob--cloud" />
+      <RainStreaks />
+    </>
+  ),
+  "rain-night": (
+    <>
+      <span className="wx-banner-blob wx-banner-blob--night-cloud" />
+      <RainStreaks />
+    </>
+  ),
+  storm: (
+    <>
+      <span className="wx-banner-blob wx-banner-blob--cloud" />
+      <RainStreaks />
+      <span className="wx-banner-flash" />
+    </>
+  ),
+  "storm-night": (
+    <>
+      <span className="wx-banner-blob wx-banner-blob--night-cloud" />
+      <RainStreaks />
+      <span className="wx-banner-flash" />
+    </>
+  ),
+  snow: (
+    <>
+      <span className="wx-banner-blob wx-banner-blob--cloud" />
+      <SnowFlurries />
+    </>
+  ),
+  "snow-night": (
+    <>
+      <span className="wx-banner-blob wx-banner-blob--night-cloud" />
+      <SnowFlurries />
+    </>
+  ),
+};
+
 const isNightHour = (date) => {
   const hour = date.getHours();
   return hour >= 18 || hour < 6;
@@ -112,18 +216,19 @@ const isNightHour = (date) => {
  * re-evaluated across the 18:00 / 06:00 boundary — otherwise the memoised sky
  * would stay stuck on the day variant until the next weather refetch.
  */
-const useDeviceIsNight = () => {
+const useDeviceIsNight = (enabled = true) => {
   const [deviceIsNight, setDeviceIsNight] = useState(() =>
     isNightHour(new Date())
   );
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const id = globalThis.setInterval(() => {
       const next = isNightHour(new Date());
       setDeviceIsNight((prev) => (prev === next ? prev : next));
     }, 30_000);
     return () => globalThis.clearInterval(id);
-  }, []);
+  }, [enabled]);
 
   return deviceIsNight;
 };
@@ -156,13 +261,10 @@ function WeatherIcon({ icon }) {
   );
 }
 
-export const DashboardWeatherClock = () => {
+export const DashboardWeatherClock = memo(function DashboardWeatherClock() {
   const { weather, loading, error, offline, retryWeather } = useWeather();
-  const deviceIsNight = useDeviceIsNight();
   const [skyBgEnabled] = useWeatherSkyBg();
-
-  // Divider zaroori hai jab bhi koi block (data / loading / error) render ho.
-  const showWeatherBlock = Boolean(weather || error || loading);
+  const deviceIsNight = useDeviceIsNight(Boolean(skyBgEnabled && weather));
 
   const skyType = useMemo(
     () => getSkyType(weather, deviceIsNight),
@@ -185,95 +287,14 @@ export const DashboardWeatherClock = () => {
           data-wx={skyType}
           aria-hidden="true"
         >
-          {/* 1. Clear Day */}
-          <div className="wx-banner-sky" data-key="clear">
-            <span className="wx-banner-blob wx-banner-blob--cool" />
-            <span className="wx-banner-blob wx-banner-blob--glow" />
-          </div>
-
-          {/* 2. Clear Night */}
-          <div className="wx-banner-sky" data-key="night">
-            <span className="wx-banner-stars" />
-            <span className="wx-banner-blob wx-banner-blob--moon" />
-          </div>
-
-          {/* 3. Cloudy Day */}
-          <div className="wx-banner-sky" data-key="cloudy">
-            <span className="wx-banner-blob wx-banner-blob--cloud" />
-          </div>
-
-          {/* 4. Cloudy Night */}
-          <div className="wx-banner-sky" data-key="cloudy-night">
-            <span className="wx-banner-blob wx-banner-blob--night-cloud" />
-            <span className="wx-banner-blob wx-banner-blob--moon" />
-          </div>
-
-          {/* 5. Rain Day */}
-          <div className="wx-banner-sky" data-key="rain">
-            <span className="wx-banner-blob wx-banner-blob--cloud" />
-            <span className="wx-banner-rain">
-              {RAIN_DROPS.map((style, idx) => (
-                <span key={idx} style={style} />
-              ))}
-            </span>
-          </div>
-
-          {/* 6. Rain Night */}
-          <div className="wx-banner-sky" data-key="rain-night">
-            <span className="wx-banner-blob wx-banner-blob--night-cloud" />
-            <span className="wx-banner-rain">
-              {RAIN_DROPS.map((style, idx) => (
-                <span key={idx} style={style} />
-              ))}
-            </span>
-          </div>
-
-          {/* 7. Storm Day */}
-          <div className="wx-banner-sky" data-key="storm">
-            <span className="wx-banner-blob wx-banner-blob--cloud" />
-            <span className="wx-banner-rain">
-              {RAIN_DROPS.map((style, idx) => (
-                <span key={idx} style={style} />
-              ))}
-            </span>
-            <span className="wx-banner-flash" />
-          </div>
-
-          {/* 8. Storm Night */}
-          <div className="wx-banner-sky" data-key="storm-night">
-            <span className="wx-banner-blob wx-banner-blob--night-cloud" />
-            <span className="wx-banner-rain">
-              {RAIN_DROPS.map((style, idx) => (
-                <span key={idx} style={style} />
-              ))}
-            </span>
-            <span className="wx-banner-flash" />
-          </div>
-
-          {/* 9. Snow Day */}
-          <div className="wx-banner-sky" data-key="snow">
-            <span className="wx-banner-blob wx-banner-blob--cloud" />
-            <span className="wx-banner-snow">
-              {SNOW_FLAKES.map((style, idx) => (
-                <span key={idx} style={style} />
-              ))}
-            </span>
-          </div>
-
-          {/* 10. Snow Night */}
-          <div className="wx-banner-sky" data-key="snow-night">
-            <span className="wx-banner-blob wx-banner-blob--night-cloud" />
-            <span className="wx-banner-snow">
-              {SNOW_FLAKES.map((style, idx) => (
-                <span key={idx} style={style} />
-              ))}
-            </span>
+          <div className="wx-banner-sky" data-key={skyType}>
+            {SKY_LAYERS[skyType]}
           </div>
         </div>
       )}
 
       {error && !weather ? (
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-52 sm:min-w-56">
           <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
             <CloudOff className="w-5 h-5 text-slate-400" aria-hidden="true" />
           </div>
@@ -286,6 +307,7 @@ export const DashboardWeatherClock = () => {
                 type="button"
                 variant="subtle"
                 size="sm"
+                disabled={loading || offline}
                 onClick={retryWeather}
                 leftIcon={<RefreshCw className="w-3 h-3" aria-hidden="true" />}
                 className="px-2.5 py-1 text-[11px] leading-none shrink-0"
@@ -300,7 +322,9 @@ export const DashboardWeatherClock = () => {
         </div>
       ) : loading && !weather ? (
         <div
-          className="flex items-center gap-3 min-w-0 animate-pulse"
+          className="flex items-center gap-3 min-w-52 sm:min-w-56 animate-pulse"
+          role="status"
+          aria-live="polite"
           aria-label="Loading weather"
         >
           <div className="w-10 h-10 rounded-xl bg-surface-subtle shrink-0" />
@@ -354,7 +378,7 @@ export const DashboardWeatherClock = () => {
         </div>
       ) : null}
 
-      {showWeatherBlock && (
+      {(weather || error || loading) && (
         <div
           className={`h-8 sm:h-9 w-px shrink-0 ${
             hasActiveSky ? "bg-white/25" : "bg-slate-200/80"
@@ -370,10 +394,10 @@ export const DashboardWeatherClock = () => {
             : ""
         }
       >
-        <LiveClock />
+        <LiveClock tzId={weather?.tzId} />
       </div>
     </div>
   );
-};
+});
 
 export default DashboardWeatherClock;

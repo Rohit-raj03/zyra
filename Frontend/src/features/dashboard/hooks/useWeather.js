@@ -1,12 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { createAbortError, isAbortError } from "../utils/requestCache.js";
 
-export const WEATHER_CACHE_KEY = "agentrateam_weather_cache";
-const CACHE_SCHEMA_VERSION = 2;
-const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+export const WEATHER_CACHE_KEY = "zyra_weather_cache_v1";
+const CACHE_SCHEMA_VERSION = 4;
+const CACHE_TTL_MS = 20 * 60 * 1000; // 20 minutes
 const CACHE_CHECK_INTERVAL_MS = 60 * 1000; // 1 minute
 const FETCH_TIMEOUT_MS = 10000; // 10 seconds
-const GEO_TIMEOUT_MS = 5000; // 5 seconds
+const GEO_TIMEOUT_MS = 10000; // 10 seconds
 const GEO_SAFETY_TIMEOUT_MS = GEO_TIMEOUT_MS + 1000;
 // ipwho.is resolves this region far more reliably than geojs.io, which has been
 // observed reporting a different city for the same public IP. geojs.io is kept
@@ -19,6 +19,7 @@ const IP_LOOKUP_TIMEOUT_MS = 4000; // total budget across all sources
 const IP_LOOKUP_SOURCE_TIMEOUT_MS = 2500; // per-source budget
 const GEOCODE_TIMEOUT_MS = 4000; // reverse geocoding must not delay weather
 
+const MIST_FOG_CODES = new Set([45, 48]);
 const RAIN_CODES = new Set([
   51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82,
 ]);
@@ -48,8 +49,6 @@ export const mapWeatherCode = (weatherCode, isDay = 1) => {
   const day = Boolean(isDay);
   const code = Number(weatherCode);
 
-  // `Number(null)` / `Number("")` coerce to 0, which would wrongly report
-  // "Clear Sky" for missing data. Treat non-finite/empty codes as unknown.
   if (
     weatherCode === null ||
     weatherCode === undefined ||
@@ -59,6 +58,7 @@ export const mapWeatherCode = (weatherCode, isDay = 1) => {
     return {
       icon: day ? "partly-cloudy-day.svg" : "partly-cloudy-night.svg",
       label: "Pleasant",
+      condition: "cloudy",
     };
   }
 
@@ -66,34 +66,49 @@ export const mapWeatherCode = (weatherCode, isDay = 1) => {
     return {
       icon: day ? "clear-day.svg" : "clear-night.svg",
       label: "Clear Sky",
+      condition: "clear",
     };
   }
   if (code === 1 || code === 2) {
     return {
       icon: day ? "partly-cloudy-day.svg" : "partly-cloudy-night.svg",
       label: "Partly Cloudy",
+      condition: "cloudy",
     };
   }
   if (code === 3) {
-    return { icon: "overcast.svg", label: "Overcast" };
+    return { icon: "overcast.svg", label: "Overcast", condition: "cloudy" };
   }
-  if (code === 45 || code === 48) {
-    return { icon: "mist.svg", label: "Misty" };
+  if (MIST_FOG_CODES.has(code)) {
+    return { icon: "mist.svg", label: "Misty", condition: "cloudy" };
   }
   if (RAIN_CODES.has(code)) {
-    return { icon: "rain.svg", label: "Rainy" };
+    return { icon: "rain.svg", label: "Rainy", condition: "rain" };
   }
   if (SNOW_CODES.has(code)) {
-    return { icon: "snow.svg", label: "Snowy" };
+    return { icon: "snow.svg", label: "Snowy", condition: "snow" };
   }
   if (THUNDER_CODES.has(code)) {
-    return { icon: "thunderstorms-rain.svg", label: "Thunderstorm" };
+    return {
+      icon: "thunderstorms-rain.svg",
+      label: "Thunderstorm",
+      condition: "storm",
+    };
   }
 
   return {
     icon: day ? "partly-cloudy-day.svg" : "partly-cloudy-night.svg",
     label: "Pleasant",
+    condition: "cloudy",
   };
+};
+
+export const clearCachedWeather = () => {
+  try {
+    localStorage.removeItem(WEATHER_CACHE_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
 };
 
 export const readCachedWeather = (allowStale = false) => {
@@ -170,15 +185,17 @@ export const writeCachedWeather = (data, coords = null) => {
       typeof coords.lon === "number"
         ? coords
         : null;
-    const nextCoords = validCoords || readCachedCoords();
+    // Only persist coordinates proven to come from geolocation. Reusing the
+    // previous cache's coords when this fetch used IP/timezone would pin the
+    // widget to an old city after the user moves or denies permission.
     localStorage.setItem(
       WEATHER_CACHE_KEY,
       JSON.stringify({
         schema: CACHE_SCHEMA_VERSION,
         timestamp: Date.now(),
         data,
-        ...(nextCoords
-          ? { coords: nextCoords, coordsSource: "geolocation" }
+        ...(validCoords
+          ? { coords: validCoords, coordsSource: "geolocation" }
           : {}),
       })
     );
@@ -365,7 +382,7 @@ export const resolveCoordinates = ({
             }
           },
           () => fallback(),
-          { timeout: GEO_TIMEOUT_MS, maximumAge: 600000 }
+          { enableHighAccuracy: true, timeout: GEO_TIMEOUT_MS, maximumAge: 60000 }
         );
       } catch {
         fallback();
@@ -411,10 +428,16 @@ const formatLocation = (geoJson) => {
 const isBrowserOffline = (navigatorObj) =>
   typeof navigatorObj !== "undefined" && navigatorObj?.onLine === false;
 
+let inFlightWeatherPromise = null;
+// Shared controller + caller count so unmounting one consumer aborts the
+// request only when no other consumer is still awaiting it.
+let inFlightWeather = null;
+
 /**
- * Pure weather loader supporting immediate offline short-circuit, geolocation denial
- * fallback (IP location -> last-known cached coords -> timezone/default coords), and
- * parallel Open-Meteo weather + api-bdc.io reverse geocoding.
+ * Pure weather loader using Open-Meteo with browser geolocation
+ * (`enableHighAccuracy: true`), IP/cache/timezone coordinate fallback, offline
+ * short-circuit, and 20-minute caching. Icons and sky condition are derived
+ * from the same WMO weather code so local weather always drives both.
  */
 export async function loadWeatherData({
   signal,
@@ -456,8 +479,8 @@ export async function loadWeatherData({
 
     // Both timeout budgets start only once geolocation has settled, so a slow
     // permission prompt can't eat into the API window. Weather and reverse
-    // geocoding use separate controllers: a slow geocoder (8.5s observed) must
-    // never abort a weather response that is already available.
+    // geocoding use separate controllers: a slow geocoder must never abort a
+    // weather response that is already available.
     const weatherController = new AbortController();
     const geocodeController = new AbortController();
     const abortFetch = () => {
@@ -475,6 +498,7 @@ export async function loadWeatherData({
       () => geocodeController.abort(),
       GEOCODE_TIMEOUT_MS
     );
+
     if (signal) {
       if (signal.aborted) {
         abortFetch();
@@ -488,7 +512,7 @@ export async function loadWeatherData({
         lat
       )}&longitude=${encodeURIComponent(
         lon
-      )}&current=temperature_2m,is_day,weather_code`;
+      )}&current=temperature_2m,is_day,weather_code&timezone=auto`;
 
       // api-bdc.io avoids the 307 redirect that api.bigdatacloud.net returns.
       const geoUrl = `https://api-bdc.io/data/reverse-geocode-client?latitude=${encodeURIComponent(
@@ -515,14 +539,15 @@ export async function loadWeatherData({
         throw new Error(`Weather API error: ${weatherRes?.status}`);
       }
 
-      const json = await weatherRes.json();
-      const current = json?.current;
+      const data = await weatherRes.json();
+      const current = data?.current;
       if (!current || typeof current.temperature_2m !== "number") {
         throw new Error("Invalid weather payload");
       }
 
       const geoResult = await geoPromise;
-      const mapped = mapWeatherCode(current.weather_code, current.is_day);
+      const conditionCode = current.weather_code;
+      const mapped = mapWeatherCode(conditionCode, current.is_day);
       // Keep the last known location when the geocoder is slow or unavailable,
       // so a transient reverse-geocode failure doesn't blank the widget.
       const location =
@@ -531,13 +556,20 @@ export async function loadWeatherData({
       const nextWeather = {
         temperature: Math.round(current.temperature_2m),
         isDay: Boolean(current.is_day),
+        conditionCode:
+          conditionCode === null ||
+          conditionCode === undefined ||
+          conditionCode === "" ||
+          !Number.isFinite(Number(conditionCode))
+            ? null
+            : Number(conditionCode),
+        condition: mapped.condition,
         icon: mapped.icon,
         label: mapped.label,
         location,
+        tzId: data?.timezone || "",
       };
 
-      // Persist coordinates only when they came from real browser geolocation.
-      // Cached/timezone fallbacks must not pin future lookups to a wrong place.
       writeCache(nextWeather, source === "geolocation" ? { lat, lon } : null);
       return { weather: nextWeather, error: false, fromCache: false };
     } finally {
@@ -562,9 +594,9 @@ export async function loadWeatherData({
 }
 
 /**
- * Lightweight hook fetching current weather from Open-Meteo and city/state
- * via api-bdc.io reverse geocoding with browser geolocation, offline fallback,
- * online auto-recovery, and 30-min cache.
+ * Lightweight hook fetching current weather from Open-Meteo and city/state via
+ * api-bdc.io reverse geocoding with browser geolocation, offline fallback,
+ * online auto-recovery, StrictMode dedupe, and 20-min cache.
  */
 export function useWeather() {
   const initialCachedRef = useRef(undefined);
@@ -582,11 +614,20 @@ export function useWeather() {
 
   const loadingRef = useRef(loading);
   const errorRef = useRef(error);
+  const forceRefreshRef = useRef(false);
   loadingRef.current = loading;
   errorRef.current = error;
 
   const retryWeather = useCallback(() => {
     if (loadingRef.current) return;
+    clearCachedWeather();
+    if (inFlightWeather?.abortTimer != null) {
+      globalThis.clearTimeout(inFlightWeather.abortTimer);
+    }
+    inFlightWeather?.controller.abort();
+    inFlightWeather = null;
+    inFlightWeatherPromise = null;
+    forceRefreshRef.current = true;
     loadingRef.current = true;
     setLoading(true);
     setError(false);
@@ -630,12 +671,11 @@ export function useWeather() {
   }, []);
 
   /**
-   * The mount effect returns early while a fresh (<30 min) cache is present,
-   * and nothing else ever re-fetches it — so without this the very first cache
-   * would be displayed for the entire session. Rechecks staleness every minute:
-   * refreshes once the 30-minute TTL lapses, retries when the cache is missing
-   * (failed first fetch / cleared storage), and immediately when the tab
-   * becomes visible again.
+   * The mount effect returns early while a fresh (<20 min) cache is present,
+   * so without this the first cache would be shown for the whole session.
+   * Rechecks staleness every minute: refreshes once the 20-minute TTL lapses,
+   * retries when the cache is missing, and immediately when the tab becomes
+   * visible again.
    */
   useEffect(() => {
     if (
@@ -676,8 +716,12 @@ export function useWeather() {
   }, []);
 
   useEffect(() => {
-    if (retryCount === 0 && initialCachedRef.current) {
-      setWeather(initialCachedRef.current);
+    const freshCached = !forceRefreshRef.current ? readCachedWeather() : null;
+    forceRefreshRef.current = false;
+
+    if (retryCount === 0 && (initialCachedRef.current || freshCached)) {
+      const cached = freshCached || initialCachedRef.current;
+      setWeather(cached);
       setError(false);
       loadingRef.current = false;
       setLoading(false);
@@ -701,7 +745,6 @@ export function useWeather() {
     }
 
     let unmounted = false;
-    const controller = new AbortController();
 
     const applyFallbackOrError = () => {
       const staleWeather = readCachedWeather(true);
@@ -713,16 +756,53 @@ export function useWeather() {
       }
     };
 
+    const startOrJoinFlight = () => {
+      if (
+        !inFlightWeatherPromise ||
+        !inFlightWeather ||
+        inFlightWeather.controller.signal.aborted
+      ) {
+        const controller = new AbortController();
+        const nextFlight = {
+          controller,
+          callers: 0,
+          promise: null,
+          abortTimer: null,
+        };
+        inFlightWeather = nextFlight;
+        const pending = loadWeatherData({ signal: controller.signal }).finally(() => {
+          if (inFlightWeather === nextFlight) {
+            if (nextFlight.abortTimer !== null) {
+              globalThis.clearTimeout(nextFlight.abortTimer);
+            }
+            inFlightWeatherPromise = null;
+            inFlightWeather = null;
+          }
+        });
+        nextFlight.promise = pending;
+        inFlightWeatherPromise = pending;
+      }
+      if (inFlightWeather.abortTimer !== null) {
+        // A StrictMode remount joined before the deferred abort fired.
+        globalThis.clearTimeout(inFlightWeather.abortTimer);
+        inFlightWeather.abortTimer = null;
+      }
+      inFlightWeather.callers += 1;
+      return inFlightWeather;
+    };
+
+    const flight = startOrJoinFlight();
+
     const run = async () => {
       try {
-        const result = await loadWeatherData({ signal: controller.signal });
+        const result = await flight.promise;
         if (unmounted) return;
         if (result.weather) {
           setWeather(result.weather);
         }
         setError(Boolean(result.error));
-      } catch {
-        if (unmounted) return;
+      } catch (err) {
+        if (unmounted || isAbortError(err)) return;
         applyFallbackOrError();
       } finally {
         if (!unmounted) {
@@ -736,7 +816,19 @@ export function useWeather() {
 
     return () => {
       unmounted = true;
-      controller.abort();
+      flight.callers -= 1;
+      if (flight.callers <= 0 && inFlightWeather === flight) {
+        // Defer by a tick so React StrictMode's cleanup + immediate remount
+        // rejoins the same in-flight request instead of aborting and refetching.
+        flight.abortTimer = globalThis.setTimeout(() => {
+          if (flight.callers > 0) return;
+          flight.controller.abort();
+          if (inFlightWeather === flight) {
+            inFlightWeather = null;
+            inFlightWeatherPromise = null;
+          }
+        }, 0);
+      }
     };
   }, [retryCount]);
 

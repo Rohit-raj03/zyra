@@ -10,6 +10,9 @@ const SESSION_STORAGE_KEYS = [
   "agentrazira",
   "user_settings_notifications",
   "agentrateam_user_presence",
+  // Actual weather cache key written by useWeather.js (WEATHER_CACHE_KEY).
+  "zyra_weather_cache_v1",
+  // Legacy key kept so older sessions are wiped too.
   "agentrateam_weather_cache",
 ];
 
