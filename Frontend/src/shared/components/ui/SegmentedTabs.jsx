@@ -13,6 +13,8 @@ export const SegmentedTabs = ({
   ariaLabel,
   fullWidthGrid = false,
   scrollable = false,
+  roundedClass = "rounded-xl",
+  tabRoundedClass = "rounded-lg",
   className = "",
 }) => {
   const scrollRef = useRef(null);
@@ -58,7 +60,7 @@ export const SegmentedTabs = ({
   );
 
   const containerLayout = fullWidthGrid
-    ? "inline-grid items-center gap-1"
+    ? "grid w-full items-center gap-1"
     : scrollable
       ? "inline-flex max-md:flex max-md:w-full max-md:max-w-full max-md:flex-nowrap max-md:overflow-x-auto max-md:no-scrollbar max-md:border-0 md:flex-wrap items-center gap-1"
       : "inline-flex flex-wrap items-center gap-1";
@@ -76,7 +78,7 @@ export const SegmentedTabs = ({
             }
           : undefined
       }
-      className={`${containerLayout} rounded-xl bg-surface-subtle p-1 border border-border-default ${className}`}
+      className={`${containerLayout} ${roundedClass} bg-surface-subtle p-1 border border-border-default ${className}`}
     >
       {normalizedTabs.map((tab) => {
         const isActive = activeTab === tab.id;
@@ -88,7 +90,7 @@ export const SegmentedTabs = ({
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange?.(tab.id)}
-            className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold text-center whitespace-nowrap shrink-0 border transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${
+            className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 ${tabRoundedClass} text-xs font-semibold text-center whitespace-nowrap shrink-0 border transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${
               isActive
                 ? "t-surface-primary text-white"
                 : "border-transparent bg-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
