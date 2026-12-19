@@ -45,9 +45,9 @@ const SegmentedStatusFooter = ({
   ];
 
   return (
-    <div className="space-y-2.5 w-full">
+    <div className="space-y-2 w-full">
       <div
-        className="h-2.5 w-full rounded-full bg-surface-subtle flex gap-1 overflow-hidden"
+        className="h-2 w-full rounded-full bg-surface-subtle flex gap-1 overflow-hidden"
         aria-label={ariaLabel}
       >
         {segments.map((seg) =>
@@ -134,18 +134,13 @@ export const StatsOverviewCards = ({
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {/* Card 1 — Total Projects */}
       <StatCard title="Total Projects" icon={FolderKanban} iconTone="primary">
-        <div className="flex items-end justify-between gap-3">
-          <span className="text-3xl font-bold text-slate-900 tabular-nums tracking-tight leading-none">
-            {String(totalProjects).padStart(2, "0")}
+        <div className="flex items-center justify-between gap-3 w-full">
+          <span className="text-2xl font-bold text-slate-900 tabular-nums tracking-tight leading-none">
+            {completedProjects}/{totalProjects}
           </span>
-          <div className="flex flex-col items-end gap-1">
-            <span className="text-xs font-semibold text-slate-500 tabular-nums">
-              {completedProjects}/{totalProjects}
-            </span>
-            <Badge variant="primary" className="tabular-nums">
-              {projectDonePercent}% done
-            </Badge>
-          </div>
+          <Badge variant="primary" className="tabular-nums">
+            {projectDonePercent}% done
+          </Badge>
         </div>
 
         <SegmentedStatusFooter
@@ -165,18 +160,13 @@ export const StatsOverviewCards = ({
         onClick={() => onSelectFilter?.("ALL")}
         isActive={activeTaskFilter === "ALL"}
       >
-        <div className="flex items-end justify-between gap-3 w-full">
-          <span className="text-3xl font-bold text-slate-900 tabular-nums tracking-tight leading-none">
-            {String(totalTasks).padStart(2, "0")}
+        <div className="flex items-center justify-between gap-3 w-full">
+          <span className="text-2xl font-bold text-slate-900 tabular-nums tracking-tight leading-none">
+            {completedTasks}/{totalTasks}
           </span>
-          <div className="flex flex-col items-end gap-1">
-            <span className="text-xs font-semibold text-slate-500 tabular-nums">
-              {completedTasks}/{totalTasks}
-            </span>
-            <Badge variant="primary" className="tabular-nums">
-              {taskDonePercent}% done
-            </Badge>
-          </div>
+          <Badge variant="primary" className="tabular-nums">
+            {taskDonePercent}% done
+          </Badge>
         </div>
 
         <SegmentedStatusFooter
@@ -197,7 +187,7 @@ export const StatsOverviewCards = ({
         isActive={activeTaskFilter === "IN_PROGRESS"}
       >
         <div className="flex items-center justify-between gap-3 w-full">
-          <span className="text-3xl font-bold text-slate-900 tabular-nums tracking-tight leading-none">
+          <span className="text-2xl font-bold text-slate-900 tabular-nums tracking-tight leading-none">
             {String(inProgressAndTodoCount).padStart(2, "0")}
           </span>
           <Badge variant="primary">On track</Badge>
@@ -220,7 +210,7 @@ export const StatsOverviewCards = ({
         isActive={activeTaskFilter === "OVERDUE"}
       >
         <div className="flex items-center justify-between gap-3 w-full">
-          <span className="text-3xl font-bold text-slate-900 tabular-nums tracking-tight leading-none">
+          <span className="text-2xl font-bold text-slate-900 tabular-nums tracking-tight leading-none">
             {String(overdueCount).padStart(2, "0")}
           </span>
           <Badge variant="danger">Action needed</Badge>

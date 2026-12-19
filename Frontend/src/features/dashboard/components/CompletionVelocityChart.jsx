@@ -143,18 +143,18 @@ export const CompletionVelocityChart = ({
   const hasAnyActivity = buckets.some((b) => b.total > 0);
 
   return (
-    <div className="bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-2.5">
+    <div className="bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) p-4 sm:p-6 min-w-0 w-full overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div className="w-8 h-8 rounded-lg bg-primary-light text-primary flex items-center justify-center shrink-0">
             <BarChart3 size={16} />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-nowrap items-center gap-2 min-w-0">
+              <h2 className="text-sm sm:text-lg font-bold text-slate-900 tracking-tight truncate min-w-0">
                 Task Completion Velocity
               </h2>
-              <Badge variant="success" className="text-[11px] tabular-nums">
+              <Badge variant="success" className="text-[11px] tabular-nums shrink-0 whitespace-nowrap">
                 {computedDonePercent}% Done
               </Badge>
             </div>
@@ -171,6 +171,7 @@ export const CompletionVelocityChart = ({
           onChange={setActiveTab}
           ariaLabel="Completion velocity timeframe"
           fullWidthGrid={true}
+          className="w-full sm:w-auto shrink-0"
         />
       </div>
 

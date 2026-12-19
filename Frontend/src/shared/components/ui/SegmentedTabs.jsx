@@ -60,7 +60,7 @@ export const SegmentedTabs = ({
   );
 
   const containerLayout = fullWidthGrid
-    ? "grid w-full items-center gap-1"
+    ? "grid items-center gap-1"
     : scrollable
       ? "inline-flex max-md:flex max-md:w-full max-md:max-w-full max-md:flex-nowrap max-md:overflow-x-auto max-md:no-scrollbar max-md:border-0 md:flex-wrap items-center gap-1"
       : "inline-flex flex-wrap items-center gap-1";

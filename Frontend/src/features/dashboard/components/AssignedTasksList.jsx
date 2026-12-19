@@ -86,8 +86,8 @@ export const AssignedTasksList = ({
   );
 
   return (
-    <div className="bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) p-5 sm:p-6">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
+    <div className="bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) p-4 sm:p-6 min-w-0 w-full">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5 min-w-0">
         <div className="flex items-center gap-2.5 shrink-0">
           <h2 className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
             Assigned &amp; Recent Tasks
@@ -98,13 +98,16 @@ export const AssignedTasksList = ({
         </div>
 
         {/* Compact Zero-Shift Segmented Filter Bar */}
-        <SegmentedTabs
-          tabs={filterTabs}
-          activeTab={activeFilter}
-          onChange={onFilterChange}
-          ariaLabel="Filter personal tasks"
-          className="w-fit lg:ml-auto"
-        />
+        <div className="min-w-0 lg:ml-auto">
+          <SegmentedTabs
+            tabs={filterTabs}
+            activeTab={activeFilter}
+            onChange={onFilterChange}
+            ariaLabel="Filter personal tasks"
+            scrollable
+            className="md:w-fit"
+          />
+        </div>
       </div>
 
       {loading && displayedTasks.length === 0 ? (
