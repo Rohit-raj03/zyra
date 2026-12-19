@@ -1,30 +1,60 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { ExternalLink } from "lucide-react";
 import { TimelineHeader } from "../../features/timeline/components/TimelineHeader.jsx";
 import { TimelineSummaryCards } from "../../features/timeline/components/TimelineSummaryCards.jsx";
 import { TimelineCalendarGrid } from "../../features/timeline/components/TimelineCalendarGrid.jsx";
+import { CreateMeetingModal } from "../../features/timeline/components/CreateMeetingModal.jsx";
+import { meetingService } from "../../features/timeline/services/meeting.service.js";
 import { useProjects } from "../../features/projects/hooks/useProjects.js";
 import { useTasks } from "../../features/tasks/hooks/useTasks.js";
 import { taskService } from "../../features/tasks/services/task.service.js";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
-import { getPersonalizedDashboardTasks } from "../../features/tasks/utils/taskHelpers.js";
+import { useSocketEvent } from "../../shared/hooks/useSocket.js";
+import { SOCKET_EVENTS } from "../../shared/constants/socketEvents.js";
+import { showToast } from "../../shared/utils/toast.js";
+import {
+  getPersonalizedDashboardTasks,
+  getEntityId,
+} from "../../features/tasks/utils/taskHelpers.js";
 import { Modal } from "../../shared/components/ui/Modal.jsx";
-import { SegmentedTabs } from "../../shared/components/ui/SegmentedTabs.jsx";
 import { TaskDetails } from "../../features/tasks/components/TaskDetails.jsx";
 import { CreateTaskModal } from "../../features/tasks/components/CreateTaskModal.jsx";
 import { ROUTES } from "../../shared/constants/routes.js";
 import {
   generateTimelineRange,
   shiftAnchorDate,
+  resolveTaskDates,
+  toISODate,
+  DEFAULT_TIMELINE_FILTERS,
 } from "../../features/timeline/utils/timelineDateUtils.js";
+import {
+  normalizeTaskStatus,
+  isTaskOverdue,
+} from "../../features/timeline/utils/timelineColors.js";
+
+/**
+ * Deduplicates tasks by id/_id while preserving order.
+ */
+function deduplicateTasks(list = []) {
+  const seen = new Set();
+  const result = [];
+  for (const t of list) {
+    if (!t) continue;
+    const id = String(t.id || t._id || "");
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    result.push(t);
+  }
+  return result;
+}
 
 /**
  * Presentation Layer: TimelinePage
  * Layer: pages/timeline/
- * Responsibility: Complete interactive Gantt roadmap orchestrator. Connects live projects and tasks,
- * coordinates date navigation, multi-filter criteria, floating hover overviews, task creation,
- * and comprehensive task detail modal inspection.
+ * Responsibility: Complete interactive Gantt roadmap orchestrator. Connects live projects,
+ * tasks, and Google Meet meetings via REST & Socket.IO, coordinates date navigation,
+ * multi-filter criteria, My Tasks / My Projects scope switching, and modal inspection.
  */
 export const TimelinePage = () => {
   const navigate = useNavigate();
@@ -42,35 +72,61 @@ export const TimelinePage = () => {
     fetchTasks,
   } = useTasks();
 
-  // Navigation & Scale View State
-  const [viewMode, setViewMode] = useState("Day"); // 'Day' | 'Week' | 'Month' | 'Quarter'
+  // Navigation & Scale View State (Week matches the 14-day Gantt default)
+  const [viewMode, setViewMode] = useState("Week"); // 'Day' | 'Week' | 'Month' | 'Quarter'
   const [anchorDate, setAnchorDate] = useState(() => new Date());
 
-  // Filter State (onlyMine defaults to true for personalized schedule focus)
+  // Scope & Filter State
   const { user } = useAuth();
   const [onlyMine, setOnlyMine] = useState(true);
   const [projectScopeTasks, setProjectScopeTasks] = useState(null);
   const [projectScopeLoading, setProjectScopeLoading] = useState(false);
-  const [filters, setFilters] = useState({
-    project: "ALL",
-    status: "ALL",
-    priority: "ALL",
-    search: "",
-  });
+  const [filters, setFilters] = useState(DEFAULT_TIMELINE_FILTERS);
+
+  // Meetings State
+  const [meetings, setMeetings] = useState([]);
+  const [isCreateMeetingOpen, setIsCreateMeetingOpen] = useState(false);
 
   // Task Details Modal & Creation State
   const [selectedTask, setSelectedTask] = useState(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
-  // Auto fetch live data on mount
+  // Auto fetch live projects, tasks, and meetings on mount
   useEffect(() => {
     fetchProjects?.().catch(() => {});
     fetchTasks?.().catch(() => {});
+    meetingService
+      .getMeetings()
+      .then((res) => {
+        const list = res?.meetings || res?.data || [];
+        if (Array.isArray(list)) setMeetings(list);
+      })
+      .catch(() => {});
   }, [fetchProjects, fetchTasks]);
+
+  // Real-time Socket.IO subscription for Meetings
+  const handleMeetingCreated = useCallback((newMeeting) => {
+    if (!newMeeting) return;
+    const newId = String(newMeeting.id || newMeeting._id || "");
+    setMeetings((prev) => {
+      if (prev.some((m) => String(m.id || m._id) === newId)) return prev;
+      return [...prev, newMeeting];
+    });
+  }, []);
+
+  const handleMeetingDeleted = useCallback((meetingId) => {
+    const targetId = String(meetingId || "");
+    setMeetings((prev) =>
+      prev.filter((m) => String(m.id || m._id) !== targetId)
+    );
+  }, []);
+
+  useSocketEvent(SOCKET_EVENTS.MEETING_CREATED, handleMeetingCreated);
+  useSocketEvent(SOCKET_EVENTS.MEETING_DELETED, handleMeetingDeleted);
 
   // Fetch full project-scoped tasks when switching to "My Projects" tab
   useEffect(() => {
-    if (onlyMine || projectScopeTasks !== null) return;
+    if (onlyMine || projectScopeTasks !== null) return undefined;
     let cancelled = false;
     setProjectScopeLoading(true);
     taskService
@@ -91,71 +147,155 @@ export const TimelinePage = () => {
     };
   }, [onlyMine, projectScopeTasks]);
 
-  // Compute active range title for header
-  const { rangeTitle } = useMemo(() => {
-    return generateTimelineRange(anchorDate, viewMode);
-  }, [anchorDate, viewMode]);
+  const userTimezone = user?.timezone || "";
 
-  // Handle date shifting
-  const handlePrev = () => {
+  const { rangeTitle } = useMemo(
+    () => generateTimelineRange(anchorDate, viewMode, userTimezone),
+    [anchorDate, viewMode, userTimezone]
+  );
+
+  const handlePrev = useCallback(() => {
     setAnchorDate((prev) => shiftAnchorDate(prev, viewMode, -1));
-  };
+  }, [viewMode]);
 
-  const handleNext = () => {
+  const handleNext = useCallback(() => {
     setAnchorDate((prev) => shiftAnchorDate(prev, viewMode, 1));
-  };
+  }, [viewMode]);
 
-  const handleToday = () => {
+  const handleToday = useCallback(() => {
     setAnchorDate(new Date());
-  };
+  }, []);
 
-  // Filter handlers
-  const handleFilterChange = (key, value) => {
+  const handleJumpToDate = useCallback((dateVal) => {
+    if (!dateVal) return;
+    const d = new Date(dateVal);
+    if (!Number.isNaN(d.getTime())) {
+      setAnchorDate(d);
+    }
+  }, []);
+
+  const handleFilterChange = useCallback((key, value) => {
     setFilters((prev) => ({
       ...prev,
       [key]: value,
     }));
-  };
+  }, []);
 
-  const handleResetFilters = () => {
-    setFilters({
-      project: "ALL",
-      status: "ALL",
-      priority: "ALL",
-      search: "",
-    });
-  };
+  const handleApplyFilters = useCallback((nextFilters) => {
+    setFilters(nextFilters);
+  }, []);
 
+  const handleResetFilters = useCallback(() => {
+    setFilters(DEFAULT_TIMELINE_FILTERS);
+  }, []);
+
+  // Strict My Tasks vs My Projects scoping + deduplication
   const scopedTasks = useMemo(() => {
-    if (!onlyMine) return projectScopeTasks ?? allTasks;
-    return getPersonalizedDashboardTasks(allTasks, user);
+    if (!onlyMine) {
+      return deduplicateTasks(projectScopeTasks ?? allTasks);
+    }
+    return deduplicateTasks(getPersonalizedDashboardTasks(allTasks, user));
   }, [allTasks, projectScopeTasks, onlyMine, user]);
 
-  // Apply filters to tasks
+  // Unique assignees & project members for filters & meeting invitees
+  const availableAssignees = useMemo(() => {
+    const map = new Map();
+    scopedTasks.forEach((task) => {
+      if (Array.isArray(task.assignees)) {
+        task.assignees.forEach((a) => {
+          const id = getEntityId(a);
+          const name = a?.name || a?.email;
+          if (id && name && !map.has(id)) {
+            map.set(id, { id, name, avatar: a?.avatar, email: a?.email });
+          }
+        });
+      }
+    });
+    projects.forEach((p) => {
+      if (Array.isArray(p.members)) {
+        p.members.forEach((m) => {
+          const u = m?.user || m;
+          const id = getEntityId(u);
+          const name = u?.name || u?.email;
+          if (id && name && !map.has(id)) {
+            map.set(id, { id, name, avatar: u?.avatar, email: u?.email });
+          }
+        });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
+  }, [scopedTasks, projects]);
+
+  const hasActiveFilters = useMemo(() => {
+    return (
+      filters.project !== "ALL" ||
+      filters.status !== "ALL" ||
+      (Array.isArray(filters.statuses) && filters.statuses.length > 0) ||
+      filters.assignee !== "ALL" ||
+      filters.priority !== "ALL" ||
+      Boolean(filters.startDate) ||
+      Boolean(filters.dueDate) ||
+      Boolean(filters.rangeStart) ||
+      Boolean(filters.rangeEnd) ||
+      filters.completedMode !== "ALL" ||
+      Boolean(filters.overdueOnly) ||
+      Boolean(filters.search?.trim())
+    );
+  }, [filters]);
+
   const filteredTasks = useMemo(() => {
+    const nowMs = Date.now();
+
     return scopedTasks.filter((task) => {
-      // 1. Project filter
+      const tPId =
+        task.projectId ||
+        (typeof task.project === "string" ? task.project : null) ||
+        task.project?._id ||
+        task.project?.id;
+
       if (filters.project !== "ALL") {
-        const pId =
-          task.projectId ||
-          (typeof task.project === "string" ? task.project : null) ||
-          task.project?._id ||
-          task.project?.id;
-        if (pId !== filters.project && String(pId) !== String(filters.project)) {
+        if (filters.project === "INDIVIDUAL") {
+          const isInd =
+            !tPId || task.isIndividual || task.projectName === "Individual Task";
+          if (!isInd) return false;
+        } else if (String(tPId) !== String(filters.project)) {
           return false;
         }
       }
 
-      // 2. Status filter
-      if (filters.status !== "ALL") {
-        const normStatus = (task.status || "").toUpperCase().replace(/\s+/g, "_");
-        const normFilter = filters.status.toUpperCase().replace(/\s+/g, "_");
-        if (normStatus !== normFilter) {
+      const normStatus = normalizeTaskStatus(task.status);
+      if (Array.isArray(filters.statuses) && filters.statuses.length > 0) {
+        if (!filters.statuses.includes(normStatus)) {
+          return false;
+        }
+      } else if (filters.status !== "ALL" && normStatus !== filters.status) {
+        return false;
+      }
+
+      if (filters.completedMode === "HIDE" && normStatus === "COMPLETED") {
+        return false;
+      }
+      if (filters.completedMode === "ONLY" && normStatus !== "COMPLETED") {
+        return false;
+      }
+
+      if (filters.overdueOnly && !isTaskOverdue(task, nowMs)) {
+        return false;
+      }
+
+      if (filters.assignee !== "ALL") {
+        const taskAssigneeIds = Array.isArray(task.assignees)
+          ? task.assignees.map((a) => getEntityId(a)).filter(Boolean)
+          : [];
+        if (filters.assignee === "UNASSIGNED") {
+          if (taskAssigneeIds.length > 0 || task.assignedTo) return false;
+        } else if (!taskAssigneeIds.includes(String(filters.assignee))) {
           return false;
         }
       }
 
-      // 3. Priority filter
       if (filters.priority !== "ALL") {
         const normPriority = (task.priority || "").toUpperCase();
         if (normPriority !== filters.priority.toUpperCase()) {
@@ -163,12 +303,36 @@ export const TimelinePage = () => {
         }
       }
 
-      // 4. Search query filter
+      if (filters.startDate) {
+        const { startDate } = resolveTaskDates(task);
+        if (toISODate(startDate) < filters.startDate) {
+          return false;
+        }
+      }
+
+      if (filters.dueDate) {
+        if (!task.dueDate) return false;
+        const { dueDate } = resolveTaskDates(task);
+        if (toISODate(dueDate) > filters.dueDate) {
+          return false;
+        }
+      }
+
+      if (filters.rangeStart || filters.rangeEnd) {
+        const { startDate, dueDate } = resolveTaskDates(task);
+        const tStart = toISODate(startDate);
+        const tEnd = toISODate(dueDate);
+        if (filters.rangeStart && tEnd < filters.rangeStart) return false;
+        if (filters.rangeEnd && tStart > filters.rangeEnd) return false;
+      }
+
       if (filters.search && filters.search.trim()) {
         const q = filters.search.toLowerCase().trim();
         const inTitle = task.title?.toLowerCase().includes(q);
         const inDesc = task.description?.toLowerCase().includes(q);
-        const inTags = Array.isArray(task.tags) && task.tags.some((t) => t.toLowerCase().includes(q));
+        const inTags =
+          Array.isArray(task.tags) &&
+          task.tags.some((t) => t.toLowerCase().includes(q));
         const inAssignee =
           task.assignedTo?.toLowerCase().includes(q) ||
           (Array.isArray(task.assignees) &&
@@ -183,22 +347,35 @@ export const TimelinePage = () => {
     });
   }, [scopedTasks, filters]);
 
-  // Handle task creation
   const handleCreateTask = async (taskData) => {
     try {
       await addTask(taskData);
+      if (projectScopeTasks !== null) {
+        setProjectScopeTasks(null);
+      }
       setIsCreateOpen(false);
     } catch (err) {
       console.error("Failed to create task from timeline:", err);
     }
   };
 
-  // Handle task bar click -> open modal
-  const handleTaskClick = (task) => {
-    setSelectedTask(task);
+  const handleCreateMeeting = async (meetingPayload) => {
+    const res = await meetingService.createMeeting(meetingPayload);
+    const created = res?.meeting || res?.data;
+    if (created) {
+      const createdId = String(created.id || created._id || "");
+      setMeetings((prev) => {
+        if (prev.some((m) => String(m.id || m._id) === createdId)) return prev;
+        return [...prev, created];
+      });
+    }
+    showToast.success("Google Meet link created and added to timeline!");
   };
 
-  // Handle navigate to full task details page
+  const handleTaskClick = useCallback((task) => {
+    setSelectedTask(task);
+  }, []);
+
   const handleOpenFullPage = () => {
     if (selectedTask?.id || selectedTask?._id) {
       const id = selectedTask.id || selectedTask._id;
@@ -212,56 +389,45 @@ export const TimelinePage = () => {
   const currentError = projectsError || tasksError;
 
   return (
-    <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto pb-12">
-      {/* 1. Sprint KPI Overview Cards at Top */}
-      <TimelineSummaryCards tasks={scopedTasks} projects={projects} />
+    <div className="space-y-4 max-w-[1600px] mx-auto pb-6">
+      {/* 1. Top Header Row */}
+      <TimelineHeader />
 
-      {/* 2. Header with View Controls, Navigation, and Filters (Below Cards) */}
-      <TimelineHeader
-        rangeTitle={rangeTitle}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        onPrev={handlePrev}
-        onNext={handleNext}
-        onToday={handleToday}
-        projects={projects}
-        filters={filters}
-        onFilterChange={handleFilterChange}
-        onResetFilters={handleResetFilters}
-        onAddTask={() => setIsCreateOpen(true)}
-      />
+      {/* 2. Dynamic 4-Column KPI Summary Row */}
+      <TimelineSummaryCards tasks={filteredTasks} projects={projects} />
 
-      {/* 3. Schedule Visibility Scope Bar (My Tasks / My Projects) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 rounded-2xl border border-slate-200/90 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.04)]">
-        <span className="text-xs font-medium text-slate-500">
-          {onlyMine
-            ? "Showing deadlines & timeline for tasks assigned to or created by you."
-            : "Showing all tasks across projects you belong to."}
-        </span>
-        <SegmentedTabs
-          ariaLabel="Schedule visibility scope"
-          activeTab={onlyMine ? "mine" : "projects"}
-          onChange={(tabId) => setOnlyMine(tabId === "mine")}
-          tabs={[
-            { id: "mine", label: "My Tasks" },
-            { id: "projects", label: "My Projects" },
-          ]}
-        />
-      </div>
-
-      {/* 4. Jira-Style Gantt Milestone & Track Schedule Grid */}
+      {/* 3. Unified Toolbar + Split-Pane Gantt Card */}
       <TimelineCalendarGrid
         tasks={filteredTasks}
         projects={projects}
+        assignees={availableAssignees}
+        meetings={meetings}
+        calendarSynced={true}
+        onlyMine={onlyMine}
+        onScopeChange={setOnlyMine}
+        filters={filters}
+        onApplyFilters={handleApplyFilters}
+        onFilterChange={handleFilterChange}
+        onResetFilters={handleResetFilters}
         loading={isLoading}
         error={currentError}
         viewMode={viewMode}
+        onViewModeChange={setViewMode}
         anchorDate={anchorDate}
+        onAnchorDateChange={setAnchorDate}
+        rangeTitle={rangeTitle}
+        onPrev={handlePrev}
+        onNext={handleNext}
+        onToday={handleToday}
+        onOpenCreateMeeting={() => setIsCreateMeetingOpen(true)}
+        userTimezone={userTimezone}
+        hasActiveFilters={hasActiveFilters}
         onTaskClick={handleTaskClick}
         onAddTask={() => setIsCreateOpen(true)}
+        onJumpToDate={handleJumpToDate}
       />
 
-      {/* 4. Task Details Modal (Opened on Task Click) */}
+      {/* 4. Task Details Modal */}
       <Modal
         isOpen={Boolean(selectedTask)}
         onClose={() => setSelectedTask(null)}
@@ -287,20 +453,41 @@ export const TimelinePage = () => {
           <TaskDetails
             task={selectedTask}
             taskId={selectedTask.id || selectedTask._id}
-            onUpdate={(updated) => setSelectedTask(updated)}
-            onDelete={() => setSelectedTask(null)}
+            onUpdate={(updated) => {
+              setSelectedTask(updated);
+              if (projectScopeTasks !== null) {
+                setProjectScopeTasks(null);
+              }
+            }}
+            onDelete={() => {
+              setSelectedTask(null);
+              if (projectScopeTasks !== null) {
+                setProjectScopeTasks(null);
+              }
+            }}
             onClose={() => setSelectedTask(null)}
           />
         )}
       </Modal>
 
-      {/* 5. Create Task Modal */}
+      {/* 5. Create Milestone / Task Modal */}
       <CreateTaskModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         onSubmit={handleCreateTask}
         title="Add Milestone / Task"
         subtitle="Schedule a project milestone with start and due dates for timeline visualization."
+      />
+
+      {/* 6. Create Google Meet Link Modal */}
+      <CreateMeetingModal
+        isOpen={isCreateMeetingOpen}
+        onClose={() => setIsCreateMeetingOpen(false)}
+        onSubmit={handleCreateMeeting}
+        projects={projects}
+        members={availableAssignees}
+        defaultDate={anchorDate}
+        userTimezone={userTimezone}
       />
     </div>
   );

@@ -55,7 +55,7 @@ export const TimelineSummaryCards = ({ tasks = [], projects = [] }) => {
         subtext: `${projects.length} total registered initiatives`,
         badge: null,
         icon: Zap,
-        iconBoxClass: "bg-[#eff6ff] border-[#dbeafe] text-[#3f96fd]",
+        iconClass: "text-primary group-hover:border-primary/35",
       },
       {
         label: "Deliverables Completed",
@@ -64,7 +64,7 @@ export const TimelineSummaryCards = ({ tasks = [], projects = [] }) => {
         badge: `${completionRate}% done`,
         badgeClass: "bg-[#dcfce7] text-[#059669]",
         icon: CheckCircle2,
-        iconBoxClass: "bg-[#ecfdf5] border-[#d1fae5] text-[#10b981]",
+        iconClass: "text-[#10b981] group-hover:border-emerald-500/35",
       },
       {
         label: "Due Next 7 Days",
@@ -75,7 +75,7 @@ export const TimelineSummaryCards = ({ tasks = [], projects = [] }) => {
             : "No urgent deadlines this week",
         badge: null,
         icon: Flag,
-        iconBoxClass: "bg-[#f5f3ff] border-[#ede9fe] text-[#8b5cf6]",
+        iconClass: "text-[#8b5cf6] group-hover:border-violet-500/35",
       },
       {
         label: "Tasks In Progress",
@@ -83,49 +83,49 @@ export const TimelineSummaryCards = ({ tasks = [], projects = [] }) => {
         subtext: "Currently in active development",
         badge: null,
         icon: Clock,
-        iconBoxClass: "bg-[#ecfeff] border-[#cffafe] text-[#06b6d4]",
+        iconClass: "text-[#06b6d4] group-hover:border-cyan-500/35",
       },
     ];
   }, [tasks, projects]);
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {stats.map((s) => {
         const Icon = s.icon;
         return (
           <div
             key={s.label}
-            className="group bg-white rounded-2xl border border-slate-200/90 p-5 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5 transition-all duration-150 hover:border-slate-300/90"
+            className="w-full min-w-0 group bg-surface-card border border-border-default rounded-xl p-3.5 shadow-(--shadow-card) flex flex-col justify-between gap-2 transition-all duration-150 ease-out hover:border-primary"
           >
-            {/* Top Row: Uppercase Label + Top-Right Tinted Tactile Icon Box */}
+            {/* Top Row: Label + Top-Right Tinted Tactile Icon Badge */}
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase truncate">
+              <p className="text-xs font-medium text-slate-500 truncate">
                 {s.label}
               </p>
               <div
-                className={`w-10 h-10 rounded-[10px] border shadow-xs flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105 ${s.iconBoxClass}`}
+                className={`t-icon-badge h-9 w-9 rounded-xl flex items-center justify-center shrink-0 transition-all duration-150 ease-out group-hover:scale-105 group-hover:shadow-sm ${s.iconClass}`}
                 aria-hidden="true"
               >
-                <Icon size={18} strokeWidth={2} />
+                <Icon size={17} strokeWidth={2} />
               </div>
             </div>
 
-            {/* Middle Row: Bold Metric */}
-            <p className="text-[26px] font-bold tracking-tight text-slate-900 leading-tight tabular-nums">
-              {s.value}
-            </p>
-
-            {/* Bottom Row: Descriptor + Optional Status Pill */}
+            {/* Middle Row: Bold Metric + Optional Right-Aligned Pill */}
             <div className="flex items-center justify-between gap-2 min-w-0">
-              <p className="text-xs text-slate-500 truncate">{s.subtext}</p>
+              <p className="text-2xl font-bold tracking-tight text-slate-900 leading-none tabular-nums">
+                {s.value}
+              </p>
               {s.badge && (
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-medium shrink-0 tabular-nums whitespace-nowrap ${s.badgeClass}`}
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold shrink-0 tabular-nums whitespace-nowrap border border-current/15 ${s.badgeClass}`}
                 >
                   {s.badge}
                 </span>
               )}
             </div>
+
+            {/* Bottom Row: Descriptor */}
+            <p className="text-[11px] text-slate-500 truncate">{s.subtext}</p>
           </div>
         );
       })}

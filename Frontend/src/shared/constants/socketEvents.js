@@ -27,6 +27,10 @@ export const SOCKET_EVENTS = Object.freeze({
   TASK_DELETED: "task:deleted",
   TASK_COMMENT_ADDED: "task:comment_added",
 
+  // Meetings
+  MEETING_CREATED: "meeting:created",
+  MEETING_DELETED: "meeting:deleted",
+
   // Projects
   PROJECT_CREATED: "project:created",
   PROJECT_UPDATED: "project:updated",

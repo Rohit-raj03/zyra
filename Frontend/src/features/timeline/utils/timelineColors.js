@@ -128,3 +128,78 @@ export function getTaskThemeColor(task, projects = []) {
   // 4. Default fallback
   return DEFAULT_PROJECT_COLOR;
 }
+
+/**
+ * Canonical status order & metadata for Work Items grouping.
+ * Preserves actual database status values without inventing new ones.
+ */
+export const STATUS_GROUP_ORDER = [
+  "TODO",
+  "IN_PROGRESS",
+  "IN_REVIEW",
+  "COMPLETED",
+];
+
+export const STATUS_GROUP_META = {
+  TODO: {
+    key: "TODO",
+    label: "To Do",
+    dotClass: "bg-slate-400",
+    textClass: "text-slate-700",
+    badgeClass: "bg-slate-100 text-slate-600 border-slate-200/80",
+  },
+  IN_PROGRESS: {
+    key: "IN_PROGRESS",
+    label: "In Progress",
+    dotClass: "bg-primary",
+    textClass: "text-primary-hover",
+    badgeClass: "bg-primary-light text-primary-hover border-primary-subtle",
+  },
+  IN_REVIEW: {
+    key: "IN_REVIEW",
+    label: "In Review",
+    dotClass: "bg-amber-500",
+    textClass: "text-amber-700",
+    badgeClass: "bg-amber-50 text-amber-700 border-amber-200/80",
+  },
+  COMPLETED: {
+    key: "COMPLETED",
+    label: "Completed",
+    dotClass: "bg-emerald-500",
+    textClass: "text-emerald-700",
+    badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+  },
+};
+
+/**
+ * Normalizes task status strings (including legacy variants) into canonical group keys.
+ */
+export function normalizeTaskStatus(status) {
+  const s = String(status || "TODO")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "_");
+  if (s === "DONE" || s === "COMPLETED") return "COMPLETED";
+  if (s === "IN_PROGRESS" || s === "PROGRESS") return "IN_PROGRESS";
+  if (s === "IN_REVIEW" || s === "REVIEW") return "IN_REVIEW";
+  return "TODO";
+}
+
+/**
+ * Returns true if a task is overdue (has a valid dueDate in the past and is not completed).
+ */
+export function isTaskOverdue(task, nowMs = Date.now()) {
+  if (!task?.dueDate) return false;
+  if (normalizeTaskStatus(task.status) === "COMPLETED") return false;
+  const due = new Date(task.dueDate);
+  if (Number.isNaN(due.getTime())) return false;
+  // If dueDate is midnight (date-only), consider it overdue after end of that local day
+  const isDateOnly =
+    (typeof task.dueDate === "string" && /^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$/.test(task.dueDate.trim())) ||
+    (due.getHours() === 0 && due.getMinutes() === 0 && due.getSeconds() === 0);
+  if (isDateOnly) {
+    const endOfDueDay = new Date(due.getFullYear(), due.getMonth(), due.getDate(), 23, 59, 59, 999);
+    return endOfDueDay.getTime() < nowMs;
+  }
+  return due.getTime() < nowMs;
+}
