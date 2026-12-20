@@ -12,6 +12,7 @@ import {
 import { protect, verifyCookieCsrf } from "../middlewares/auth.middleware.js";
 import {
   authRateLimiter,
+  passwordResetRateLimiter,
   refreshRateLimiter,
 } from "../middlewares/rateLimit.middleware.js";
 
@@ -29,8 +30,8 @@ router.post(
 );
 router.post("/refresh", refreshRateLimiter, verifyCookieCsrf, refreshAccessToken); // Alias
 router.post("/logout", verifyCookieCsrf, logoutUser);
-router.post("/forgot-password", authRateLimiter, forgotPassword);
-router.post("/reset-password", authRateLimiter, resetPassword);
+router.post("/forgot-password", passwordResetRateLimiter, forgotPassword);
+router.post("/reset-password", passwordResetRateLimiter, resetPassword);
 
 // Protected Authentication Routes
 router.get("/me", protect, getMe);

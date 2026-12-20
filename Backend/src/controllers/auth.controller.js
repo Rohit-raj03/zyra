@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import bcrypt from "bcryptjs";
 import UserModel from "../models/user.model.js";
 import config from "../config/config.js";
 import {
@@ -17,7 +18,31 @@ import { getPasswordStrengthError } from "../utils/passwordPolicy.util.js";
 
 const RESET_SUCCESS_MESSAGE =
   "If that email exists in our system, we've sent a password reset link.";
+const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
+const RESET_EMAIL_COOLDOWN_MS = 60 * 1000;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const isEligibleForPasswordReset = (user) => {
+  if (!user || !user.isActive) return false;
+  if (user.approvalStatus !== "approved") return false;
+  // Block Google-only accounts that have no local password
+  if (user.googleId && !user.password) return false;
+  return true;
+};
+
+const clearResetTokenIfMatches = async (userId, hashedToken) => {
+  try {
+    await UserModel.updateOne(
+      { _id: userId, resetPasswordToken: hashedToken },
+      { $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 } }
+    );
+  } catch (cleanupErr) {
+    console.error(
+      "Failed to clear reset token after email failure:",
+      cleanupErr.message
+    );
+  }
+};
 
 const deriveStatus = (u) => {
   if (!u?.isActive) return "inactive";
@@ -242,7 +267,20 @@ export const forgotPassword = asyncHandler(async (req, res) => {
 
   const user = await UserModel.findOne({ email: cleanEmail });
 
-  if (!user || !user.isActive || user.approvalStatus === "revoked") {
+  // Verify account eligibility before generating a token or dispatching email,
+  // while keeping the HTTP response generic to prevent email enumeration.
+  if (!isEligibleForPasswordReset(user)) {
+    return res.status(200).json({
+      success: true,
+      message: RESET_SUCCESS_MESSAGE,
+    });
+  }
+
+  // Per-email cooldown: prevent email bombing and overwriting a just-issued token
+  const existingExpiryMs = user.resetPasswordExpires
+    ? new Date(user.resetPasswordExpires).getTime()
+    : 0;
+  if (existingExpiryMs > Date.now() + (RESET_TOKEN_TTL_MS - RESET_EMAIL_COOLDOWN_MS)) {
     return res.status(200).json({
       success: true,
       message: RESET_SUCCESS_MESSAGE,
@@ -256,38 +294,34 @@ export const forgotPassword = asyncHandler(async (req, res) => {
     .digest("hex");
 
   user.resetPasswordToken = hashedToken;
-  user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000);
+  user.resetPasswordExpires = new Date(Date.now() + RESET_TOKEN_TTL_MS);
   await user.save({ validateBeforeSave: false });
 
-  // Send password reset email with secure token using configured CLIENT_URL
+  // Send password reset email asynchronously to avoid timing side-channels
+  // that reveal whether an email is registered and eligible.
   const resetUrl = `${config.CLIENT_URL}/reset-password?token=${resetToken}`;
-  const emailResult = await sendEmail({
-    to: user.email,
-    fromName: BRAND.COMPANY_NAME,
-    subject: `Password Reset Request - ${BRAND.COMPANY_NAME}`,
-    html: forgotPasswordTemplate({ name: user.name, resetUrl }),
-  });
-
-  // sendEmail resolves with a result object instead of throwing, so a silent
-  // delivery failure would previously leave the user waiting for an email that
-  // never arrives. Detect it explicitly, log it, and revoke the unusable token
-  // (the response stays generic to avoid leaking which emails are registered).
-  if (!emailResult?.success) {
-    console.error(
-      "Password reset email delivery failed:",
-      emailResult?.error || "unknown error"
-    );
-    user.resetPasswordToken = undefined;
-    user.resetPasswordExpires = undefined;
-    try {
-      await user.save({ validateBeforeSave: false });
-    } catch (cleanupErr) {
-      console.error(
-        "Failed to clear reset token after email failure:",
-        cleanupErr.message
-      );
-    }
-  }
+  Promise.resolve()
+    .then(() =>
+      sendEmail({
+        to: user.email,
+        fromName: BRAND.COMPANY_NAME,
+        subject: `Password Reset Request - ${BRAND.COMPANY_NAME}`,
+        html: forgotPasswordTemplate({ name: user.name, resetUrl }),
+      })
+    )
+    .then(async (emailResult) => {
+      if (!emailResult?.success) {
+        console.error(
+          "Password reset email delivery failed:",
+          emailResult?.error || "unknown error"
+        );
+        await clearResetTokenIfMatches(user._id, hashedToken);
+      }
+    })
+    .catch(async (err) => {
+      console.error("Password reset email dispatch error:", err?.message || err);
+      await clearResetTokenIfMatches(user._id, hashedToken);
+    });
 
   // Never return resetToken or resetUrl in HTTP response in any environment
   return res.status(200).json({
@@ -318,21 +352,41 @@ export const resetPassword = asyncHandler(async (req, res) => {
     .update(token.trim())
     .digest("hex");
 
-  const user = await UserModel.findOne({
-    resetPasswordToken: hashedToken,
-    resetPasswordExpires: { $gt: Date.now() },
-  });
+  const hashedPassword = await bcrypt.hash(newPassword, 12);
 
-  if (!user || !user.isActive || user.approvalStatus === "revoked") {
+  // Atomically claim and consume the reset token so concurrent requests cannot reuse it.
+  // Also enforce active, approved, and non-Google-only eligibility at write time.
+  const user = await UserModel.findOneAndUpdate(
+    {
+      resetPasswordToken: hashedToken,
+      resetPasswordExpires: { $gt: new Date() },
+      isActive: true,
+      approvalStatus: "approved",
+      $or: [
+        { googleId: { $exists: false } },
+        { googleId: null },
+        { googleId: "" },
+        { password: { $exists: true, $nin: [null, ""] } },
+      ],
+    },
+    {
+      $set: {
+        password: hashedPassword,
+        passwordChangedAt: new Date(),
+        refreshToken: "",
+      },
+      $inc: { tokenVersion: 1 },
+      $unset: {
+        resetPasswordToken: 1,
+        resetPasswordExpires: 1,
+      },
+    },
+    { new: true }
+  );
+
+  if (!user) {
     throw new AppError("Password reset link is invalid or has expired", 400);
   }
-
-  user.password = newPassword;
-  user.tokenVersion = (user.tokenVersion || 0) + 1;
-  user.refreshToken = "";
-  user.resetPasswordToken = undefined;
-  user.resetPasswordExpires = undefined;
-  await user.save();
 
   clearAuthCookies(req, res);
 

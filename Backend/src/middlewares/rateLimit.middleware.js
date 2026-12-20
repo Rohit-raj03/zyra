@@ -81,6 +81,14 @@ export const authRateLimiter = createRateLimiter({
     "Too many authentication attempts from this IP. Please try again after 15 minutes.",
 });
 
+// Stricter limiter for password reset endpoints: 5 requests per 15 minutes per IP
+export const passwordResetRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  message:
+    "Too many password reset requests from this IP. Please try again after 15 minutes.",
+});
+
 // Higher-ceiling limiter for token refresh endpoints to support multi-tab hydration
 export const refreshRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
@@ -100,6 +108,7 @@ export const uploadRateLimiter = createRateLimiter({
 export default {
   createRateLimiter,
   authRateLimiter,
+  passwordResetRateLimiter,
   refreshRateLimiter,
   uploadRateLimiter,
 };

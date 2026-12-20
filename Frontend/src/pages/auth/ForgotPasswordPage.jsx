@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Headphones } from "lucide-react";
 import { ForgotPasswordForm } from "../../features/auth/components/ForgotPasswordForm.jsx";
 import { AuthShell } from "../../shared/components/ui/AuthShell.jsx";
@@ -10,22 +10,29 @@ import { BRAND } from "../../shared/constants/branding.js";
  * Responsibility: Centered authentication card for requesting password resets under CloudAgentra authentication branding.
  */
 export const ForgotPasswordPage = () => {
+  const [formStatus, setFormStatus] = useState("idle");
+  const isSent = formStatus === "success";
+
   return (
     <AuthShell
-      title="Forgot your password?"
-      subtitle={`Enter your email address and we'll send you a link to reset your ${BRAND.COMPANY_NAME} password.`}
+      title={isSent ? "Check your email" : "Forgot your password?"}
+      subtitle={
+        isSent
+          ? "If an account exists, we've sent a reset link. Check spam if needed."
+          : "Enter your email to get a reset link."
+      }
       footerExtra={
-        <div className="text-center pt-1">
+        <div className="text-center pt-4">
           <div className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
             <Headphones
               size={13}
-              className="text-slate-400"
+              className="text-slate-400 shrink-0"
               aria-hidden="true"
             />
             <span>Having trouble?</span>
             <a
               href={`mailto:${BRAND.SUPPORT_EMAIL}`}
-              className="font-semibold mt-2 text-primary hover:text-primary-hover hover:underline transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
+              className="font-semibold text-primary hover:text-primary-hover hover:underline transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
             >
               Contact Support
             </a>
@@ -33,7 +40,7 @@ export const ForgotPasswordPage = () => {
         </div>
       }
     >
-      <ForgotPasswordForm />
+      <ForgotPasswordForm onStatusChange={setFormStatus} />
     </AuthShell>
   );
 };
