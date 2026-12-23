@@ -200,6 +200,22 @@ const taskSchema = new mongoose.Schema(
         ref: "User",
       },
     ],
+    assigneeRoles: [
+      {
+        _id: false,
+        user: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "User",
+          required: true,
+        },
+        roles: [
+          {
+            type: String,
+            trim: true,
+          },
+        ],
+      },
+    ],
     assignedTo: {
       type: String,
       default: "",
@@ -273,8 +289,22 @@ taskSchema.set("toJSON", {
       });
     }
     if (Array.isArray(ret.assignees)) {
+      const roleMap = new Map();
+      if (Array.isArray(ret.assigneeRoles)) {
+        for (const entry of ret.assigneeRoles) {
+          const uid = (entry?.user?._id || entry?.user?.id || entry?.user)?.toString();
+          if (uid && Array.isArray(entry.roles) && entry.roles.length > 0) {
+            roleMap.set(
+              uid,
+              entry.roles.map((r) => String(r || "").trim()).filter(Boolean)
+            );
+          }
+        }
+      }
       ret.assignees = ret.assignees.map((a) => {
         if (a && typeof a === "object" && (a._id || a.id)) {
+          const aid = (a._id || a.id).toString();
+          const savedRoles = roleMap.get(aid) || [];
           return {
             id: a._id || a.id,
             _id: a._id || a.id,
@@ -284,6 +314,8 @@ taskSchema.set("toJSON", {
             avatar: a.avatar,
             jobTitle: a.jobTitle || "",
             role: a.role || "member",
+            taskRoles: savedRoles,
+            tags: savedRoles,
           };
         }
         return a;

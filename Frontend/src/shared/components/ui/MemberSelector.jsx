@@ -115,15 +115,20 @@ export const MemberSelector = ({
     );
   };
 
+  const SYSTEM_ROLES = new Set(["admin", "manager", "member", "owner", "viewer"]);
+
   const getMemberTags = (member) => {
+    if (Array.isArray(member.taskRoles) && member.taskRoles.length > 0) {
+      return member.taskRoles.filter((r) => !SYSTEM_ROLES.has(String(r).toLowerCase()));
+    }
     if (Array.isArray(member.tags) && member.tags.length > 0) {
-      return member.tags;
+      return member.tags.filter((r) => !SYSTEM_ROLES.has(String(r).toLowerCase()));
     }
     if (Array.isArray(member.projectRoles) && member.projectRoles.length > 0) {
-      return member.projectRoles;
+      return member.projectRoles.filter((r) => !SYSTEM_ROLES.has(String(r).toLowerCase()));
     }
     if (Array.isArray(member.projectRole) && member.projectRole.length > 0) {
-      return member.projectRole;
+      return member.projectRole.filter((r) => !SYSTEM_ROLES.has(String(r).toLowerCase()));
     }
     if (
       typeof member.projectRole === "string" &&
@@ -132,12 +137,16 @@ export const MemberSelector = ({
       return member.projectRole
         .split(",")
         .map((s) => s.trim())
-        .filter(Boolean);
+        .filter((s) => s && !SYSTEM_ROLES.has(s.toLowerCase()));
     }
-    if (member.projectRole) {
+    if (member.projectRole && !SYSTEM_ROLES.has(String(member.projectRole).toLowerCase())) {
       return [member.projectRole];
     }
-    if (member.role && member.role !== "Member" && member.role !== "Admin") {
+    const jt = member.jobTitle || member.user?.jobTitle;
+    if (jt && !SYSTEM_ROLES.has(String(jt).toLowerCase())) {
+      return [jt];
+    }
+    if (member.role && !SYSTEM_ROLES.has(String(member.role).toLowerCase())) {
       return [member.role];
     }
     return [defaultRole];
@@ -161,26 +170,35 @@ export const MemberSelector = ({
   }, [members, searchQuery]);
 
   const resolveInitialRole = (user) => {
-    const title = (user.role || user.jobTitle || "").toLowerCase();
+    const rawJobTitle = user.jobTitle || user.user?.jobTitle || "";
+    const rawRole = user.role || "";
+    const candidate =
+      rawJobTitle ||
+      (!SYSTEM_ROLES.has(String(rawRole).toLowerCase()) ? rawRole : "");
+    const title = String(candidate).toLowerCase().trim();
     if (
       title.includes("design") ||
       title.includes("ui") ||
       title.includes("ux")
     )
       return ASSIGNED_TAGS.UI_UX || "UI/UX";
-    if (title.includes("frontend")) return ASSIGNED_TAGS.FRONTEND || "Frontend";
-    if (title.includes("backend")) return ASSIGNED_TAGS.BACKEND || "Backend";
     if (title.includes("full") || title.includes("stack"))
       return ASSIGNED_TAGS.FULL_STACK || "Full Stack";
+    if (title.includes("frontend") || title.includes("front-end"))
+      return ASSIGNED_TAGS.FRONTEND || "Frontend";
+    if (title.includes("backend") || title.includes("back-end"))
+      return ASSIGNED_TAGS.BACKEND || "Backend";
     if (title.includes("qa") || title.includes("test"))
-      return ASSIGNED_TAGS.QA_REVIEWER || ASSIGNED_TAGS.TESTING || "Testing";
+      return ASSIGNED_TAGS.QA_REVIEWER || ASSIGNED_TAGS.TESTING || "QA Reviewer";
     if (title.includes("lead") || title.includes("manager"))
       return ASSIGNED_TAGS.PROJECT_LEAD || "Project Lead";
     if (title.includes("devops") || title.includes("cloud"))
       return ASSIGNED_TAGS.DEVOPS || "DevOps";
     if (title.includes("ai") || title.includes("ml"))
       return ASSIGNED_TAGS.AI_ML || "AI/ML";
-    return defaultRole;
+    if (title.includes("database") || title.includes("db"))
+      return ASSIGNED_TAGS.DATABASE || "Database";
+    return rawJobTitle ? rawJobTitle.trim() : defaultRole;
   };
 
   const handleAddMember = (user) => {
@@ -241,8 +259,9 @@ export const MemberSelector = ({
         }
         return {
           ...m,
-          projectRole: newTags[0] || defaultRole,
+          projectRole: newTags[0] || "",
           projectRoles: newTags,
+          taskRoles: newTags,
           tags: newTags,
         };
       }
@@ -259,8 +278,9 @@ export const MemberSelector = ({
         const newTags = currentTags.filter((t) => t !== roleToRemove);
         return {
           ...m,
-          projectRole: newTags[0] || defaultRole,
+          projectRole: newTags[0] || "",
           projectRoles: newTags,
+          taskRoles: newTags,
           tags: newTags,
         };
       }
@@ -283,6 +303,7 @@ export const MemberSelector = ({
           ...m,
           projectRole: newTags[0] || trimmed,
           projectRoles: newTags,
+          taskRoles: newTags,
           tags: newTags,
         };
       }

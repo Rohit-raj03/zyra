@@ -124,6 +124,125 @@ export const resolveValidatedAssignees = async (
   };
 };
 
+const SYSTEM_ROLES_SET = new Set(["admin", "manager", "member", "owner", "viewer"]);
+
+const normalizeRoleList = (val) => {
+  if (!val) return [];
+  const raw = Array.isArray(val)
+    ? val
+    : typeof val === "string"
+      ? val.split(",")
+      : [];
+  const seen = new Set();
+  const cleaned = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.replace(/^#/, "").trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (SYSTEM_ROLES_SET.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(trimmed);
+  }
+  return cleaned;
+};
+
+/**
+ * Derive a canonical task role badge from a user's profile jobTitle.
+ */
+export const deriveDefaultRoleFromJobTitle = (jobTitle = "") => {
+  const title = String(jobTitle || "").trim().toLowerCase();
+  if (!title || SYSTEM_ROLES_SET.has(title)) return "";
+  if (title.includes("design") || title.includes("ui") || title.includes("ux")) return "UI/UX";
+  if (title.includes("full") || title.includes("stack")) return "Full Stack";
+  if (title.includes("frontend") || title.includes("front-end")) return "Frontend";
+  if (title.includes("backend") || title.includes("back-end")) return "Backend";
+  if (title.includes("qa") || title.includes("test")) return "QA Reviewer";
+  if (title.includes("lead") || title.includes("manager")) return "Project Lead";
+  if (title.includes("devops") || title.includes("cloud")) return "DevOps";
+  if (title.includes("ai") || title.includes("ml")) return "AI/ML";
+  if (title.includes("database") || title.includes("db")) return "Database";
+  return String(jobTitle).trim();
+};
+
+/**
+ * Extract per-assignee custom task roles from incoming assignees payload.
+ * Preserves existing roles when an assignee is sent as a plain ObjectId string.
+ * Falls back to the user's profile jobTitle when no explicit role is provided.
+ */
+export const buildAssigneeRoles = (
+  incomingAssignees = [],
+  sanitizedUserIds = [],
+  userMap = new Map(),
+  existingAssigneeRoles = []
+) => {
+  const validIdSet = new Set((sanitizedUserIds || []).map((id) => id.toString()));
+  const roleMap = new Map();
+
+  // Seed with existing saved roles (for updateTask when only IDs might be sent)
+  if (Array.isArray(existingAssigneeRoles)) {
+    for (const entry of existingAssigneeRoles) {
+      const uid = (entry?.user?._id || entry?.user?.id || entry?.user)?.toString();
+      if (uid && validIdSet.has(uid)) {
+        const cleaned = normalizeRoleList(entry.roles);
+        if (cleaned.length > 0) roleMap.set(uid, cleaned);
+      }
+    }
+  }
+
+  // Override with explicit roles from incoming assignee objects
+  if (Array.isArray(incomingAssignees)) {
+    for (const a of incomingAssignees) {
+      if (!a || typeof a !== "object") continue;
+      const uid = (a.id || a._id || a.user?._id || a.user?.id || a.user)?.toString();
+      if (!uid || !validIdSet.has(uid)) continue;
+
+      const hasExplicitField =
+        a.taskRoles !== undefined ||
+        a.tags !== undefined ||
+        a.projectRoles !== undefined ||
+        a.projectRole !== undefined;
+
+      if (hasExplicitField) {
+        let explicitRoles = [];
+        if (Array.isArray(a.taskRoles)) {
+          explicitRoles = normalizeRoleList(a.taskRoles);
+        } else if (Array.isArray(a.tags)) {
+          explicitRoles = normalizeRoleList(a.tags);
+        } else if (Array.isArray(a.projectRoles)) {
+          explicitRoles = normalizeRoleList(a.projectRoles);
+        } else if (a.projectRole) {
+          explicitRoles = normalizeRoleList(a.projectRole);
+        }
+
+        if (explicitRoles.length > 0) {
+          roleMap.set(uid, explicitRoles);
+        } else {
+          const userDoc = userMap.get(uid);
+          const derived = deriveDefaultRoleFromJobTitle(userDoc?.jobTitle || a.jobTitle || "");
+          if (derived) roleMap.set(uid, [derived]);
+          else roleMap.delete(uid);
+        }
+      }
+    }
+  }
+
+  // Ensure every valid assignee gets a default role from jobTitle if none set
+  const result = [];
+  for (const uid of validIdSet) {
+    let roles = roleMap.get(uid);
+    if (!roles || roles.length === 0) {
+      const userDoc = userMap.get(uid);
+      const derived = deriveDefaultRoleFromJobTitle(userDoc?.jobTitle || "");
+      roles = derived ? [derived] : [];
+    }
+    if (roles.length > 0) {
+      result.push({ user: uid, roles });
+    }
+  }
+  return result;
+};
+
 /**
  * Parse @mentions from text and return matched user IDs.
  */

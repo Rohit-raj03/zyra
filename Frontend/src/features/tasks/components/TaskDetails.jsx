@@ -94,14 +94,21 @@ export const TaskDetails = ({
   const effectiveMembers =
     passedMembers ||
     (project?.members && project.members.length > 0
-      ? project.members.map((m) => ({
-          id: m.id || m._id || m.user?._id || m.user,
-          _id: m.id || m._id || m.user?._id || m.user,
-          name: m.name || m.user?.name || "Member",
-          username: m.username || m.user?.username || "",
-          avatar: m.avatar || m.user?.avatar,
-          role: m.projectRole || m.role || "Member",
-        }))
+      ? project.members.map((m) => {
+          const uid = m.user?._id || m.user?.id || m.id || m._id || m.user;
+          return {
+            id: uid,
+            _id: uid,
+            userId: uid,
+            name: m.name || m.user?.name || "Member",
+            username: m.username || m.user?.username || "",
+            avatar: m.avatar || m.user?.avatar,
+            jobTitle: m.jobTitle || m.user?.jobTitle || "",
+            projectRole: m.projectRole,
+            tags: Array.isArray(m.tags) ? m.tags : [],
+            role: m.projectRole || m.role || "Member",
+          };
+        })
       : teamMembers);
 
   // Current authenticated user for RBAC permission enforcement
@@ -270,6 +277,7 @@ export const TaskDetails = ({
       <TaskAssigneeSection
         assignees={task.assignees || []}
         effectiveMembers={effectiveMembers}
+        taskTags={task.tags || []}
         isEditing={false}
       />
 

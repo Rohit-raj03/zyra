@@ -40,6 +40,7 @@ export const TaskAssigneeSelector = ({
         role: user.role || "member",
         projectRole: initialRole,
         projectRoles: [initialRole],
+        taskRoles: [initialRole],
         tags: [initialRole],
       })}
     />

@@ -437,7 +437,7 @@ export const ProjectMembers = ({
             return (
               <div
                 key={member.id}
-                className="p-4 bg-white rounded-2xl border border-slate-100 hover:border-indigo-100 hover:shadow-xs transition-all flex flex-col justify-between gap-3 group relative"
+                className="p-4 bg-white rounded-2xl border border-slate-100 hover:border-indigo-100 hover:shadow-xs transition-all flex flex-col gap-3 group relative"
               >
                 {/* Top Info */}
                 <div className="flex items-start justify-between gap-2.5">
@@ -476,49 +476,46 @@ export const ProjectMembers = ({
                 </div>
 
                 {/* Project Role Tag Chips & Actions */}
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2 min-h-8">
-                  <div className="flex flex-wrap items-center gap-1 min-w-0 flex-1">
+                <div className="flex items-start justify-between pt-2.5 border-t border-slate-100 gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
                     {memberRoles.map((roleTag) => (
                       <MemberRoleChip
                         key={roleTag}
                         tag={roleTag}
                         removable={false}
-                        maxWidthClass="max-w-28 sm:max-w-36"
+                        maxWidthClass="max-w-36"
                       />
                     ))}
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-                    {canManage && !isOwner && onUpdateMemberRole && (
-                      <button
-                        type="button"
-                        onClick={() => startEditMember(member)}
-                        title={`Edit roles for ${member.name}`}
-                        className="p-1.5 text-slate-400 hover:text-primary hover:bg-indigo-50 rounded-lg transition-all cursor-pointer"
-                        aria-label={`Edit roles for ${member.name}`}
-                      >
-                        <Pencil size={13} />
-                      </button>
-                    )}
+                  {canManage && !isOwner && (onUpdateMemberRole || onUntagMember) && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      {onUpdateMemberRole && (
+                        <button
+                          type="button"
+                          onClick={() => startEditMember(member)}
+                          title={`Edit roles for ${member.name}`}
+                          className="p-1.5 text-slate-400 hover:text-primary hover:bg-indigo-50 rounded-lg transition-all cursor-pointer"
+                          aria-label={`Edit roles for ${member.name}`}
+                        >
+                          <Pencil size={13} />
+                        </button>
+                      )}
 
-                    {canManage && !isOwner && onUntagMember && (
-                      <button
-                        type="button"
-                        onClick={() => setMemberPendingRemoval(member)}
-                        title={`Remove ${member.name} from project`}
-                        className="p-1 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    )}
-
-                      {isOwner && (
-                        <span className="text-[10px] font-semibold text-purple-600 bg-purple-50 px-2 py-0.5 rounded-full">
-                          Owner
-                        </span>
+                      {onUntagMember && (
+                        <button
+                          type="button"
+                          onClick={() => setMemberPendingRemoval(member)}
+                          title={`Remove ${member.name} from project`}
+                          className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                          aria-label={`Remove ${member.name} from project`}
+                        >
+                          <Trash2 size={13} />
+                        </button>
                       )}
                     </div>
-                  </div>
+                  )}
+                </div>
                 </div>
               );
             })}

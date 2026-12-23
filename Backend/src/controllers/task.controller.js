@@ -19,6 +19,7 @@ import {
   resolveProjectMemberIds,
   filterExistingUserIds,
   resolveValidatedAssignees,
+  buildAssigneeRoles,
   extractMentions,
   sanitizeAttachmentsPayload,
   dispatchNotifications,
@@ -83,8 +84,22 @@ export const serializeLeanTask = (doc) => {
   }
 
   if (Array.isArray(ret.assignees)) {
+    const roleMap = new Map();
+    if (Array.isArray(ret.assigneeRoles)) {
+      for (const entry of ret.assigneeRoles) {
+        const uid = (entry?.user?._id || entry?.user?.id || entry?.user)?.toString();
+        if (uid && Array.isArray(entry.roles) && entry.roles.length > 0) {
+          roleMap.set(
+            uid,
+            entry.roles.map((r) => String(r || "").trim()).filter(Boolean),
+          );
+        }
+      }
+    }
     ret.assignees = ret.assignees.map((a) => {
       if (a && typeof a === "object" && (a._id || a.id)) {
+        const aid = (a._id || a.id).toString();
+        const savedRoles = roleMap.get(aid) || [];
         return {
           id: a._id || a.id,
           _id: a._id || a.id,
@@ -94,6 +109,8 @@ export const serializeLeanTask = (doc) => {
           avatar: a.avatar,
           jobTitle: a.jobTitle || "",
           role: a.role || "member",
+          taskRoles: savedRoles,
+          tags: savedRoles,
         };
       }
       return a;
@@ -319,7 +336,7 @@ export const getTasks = async (req, res) => {
       TaskModel.countDocuments(query),
       TaskModel.find(query)
         .select(
-          "title description project projectName isIndividual status priority startDate dueDate completedAt estimatedTime creator assignees assignedTo tags subtasks attachments mentions comment order createdAt updatedAt",
+          "title description project projectName isIndividual status priority startDate dueDate completedAt estimatedTime creator assignees assigneeRoles assignedTo tags subtasks attachments mentions comment order createdAt updatedAt",
         )
         .populate("project", "name key color themeColor status category")
         .populate("creator", "name email avatar username jobTitle")
@@ -525,14 +542,22 @@ export const createTask = async (req, res) => {
       }
     }
 
-    // Build comma-separated names for quick search / legacy display
+    // Build comma-separated names for quick search / legacy display & fetch jobTitle for default role tags
     let assignedNames = "Unassigned";
+    const assignedUserMap = new Map();
     if (sanitizedAssignees.length > 0) {
       const assignedUsers = await UserModel.find({
         _id: { $in: sanitizedAssignees },
-      }).select("name");
+      }).select("name jobTitle");
+      assignedUsers.forEach((u) => assignedUserMap.set(u._id.toString(), u));
       assignedNames = assignedUsers.map((u) => u.name).join(", ");
     }
+
+    const sanitizedAssigneeRoles = buildAssigneeRoles(
+      assignees,
+      sanitizedAssignees,
+      assignedUserMap,
+    );
 
     // Format subtasks
     const formattedSubtasks = Array.isArray(subtasks)
@@ -570,6 +595,7 @@ export const createTask = async (req, res) => {
       estimatedTime: estimatedTime || "8h",
       creator: req.user._id,
       assignees: sanitizedAssignees,
+      assigneeRoles: sanitizedAssigneeRoles,
       assignedTo: assignedNames,
       tags: Array.isArray(tags) ? tags : [],
       subtasks: formattedSubtasks,
@@ -861,14 +887,23 @@ export const updateTask = async (req, res) => {
       const sanitized = assigneeResolution.userIds;
       task.assignees = sanitized;
 
+      const updatedUserMap = new Map();
       if (sanitized.length > 0) {
         const users = await UserModel.find({ _id: { $in: sanitized } }).select(
-          "name",
+          "name jobTitle",
         );
+        users.forEach((u) => updatedUserMap.set(u._id.toString(), u));
         task.assignedTo = users.map((u) => u.name).join(", ");
       } else {
         task.assignedTo = "Unassigned";
       }
+
+      task.assigneeRoles = buildAssigneeRoles(
+        req.body.assignees,
+        sanitized,
+        updatedUserMap,
+        task.assigneeRoles,
+      );
     }
 
     // Process & track attachments modification
