@@ -64,7 +64,7 @@ export const DriveSidebar = ({
         </div>
 
         {/* Main Navigation */}
-        <nav className="pt-2 border-t border-slate-100 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
+        <nav className="pt-2.5 pb-2.5 mb-1 lg:pt-2 lg:pb-0 lg:mb-0 border-t border-slate-100 flex lg:flex-col gap-1.5 lg:gap-1 overflow-x-auto lg:overflow-visible">
           {DRIVE_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive =

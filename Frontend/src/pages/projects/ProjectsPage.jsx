@@ -155,58 +155,68 @@ export const ProjectsPage = () => {
       />
 
       {/* 2. Project Metric Overview Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="p-5 bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) space-y-1 transition-all duration-150 hover:border-border-highlight">
-          <div className="w-10 h-10 rounded-xl t-icon-badge text-primary flex items-center justify-center mb-3">
-            <FolderKanban size={18} strokeWidth={1.9} />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-4">
+        <div className="group p-3.5 sm:p-4 bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) flex flex-col justify-between gap-2.5 transition-all duration-150 ease-out hover:border-border-highlight min-w-0">
+          <div className="flex items-center justify-between gap-3 w-full">
+            <span className="text-xs font-semibold text-slate-500 truncate">
+              Total Initiatives
+            </span>
+            <span className="t-icon-badge text-primary group-hover:border-primary/35 h-9 w-9 rounded-xl flex items-center justify-center shrink-0 transition-all duration-150 ease-out group-hover:scale-105 group-hover:shadow-sm">
+              <FolderKanban size={17} strokeWidth={1.9} />
+            </span>
           </div>
-          <p className="text-2xl font-bold text-slate-900 tabular-nums">
-            {totalProjects}
-          </p>
-          <p className="text-xs font-medium text-slate-500">
-            Total Initiatives
+          <p className="text-2xl font-bold text-slate-900 tabular-nums tracking-tight leading-none truncate">
+            {String(totalProjects).padStart(2, "0")}
           </p>
         </div>
 
-        <div className="p-5 bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) space-y-1 transition-all duration-150 hover:border-border-highlight">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 text-emerald-600 flex items-center justify-center mb-3">
-            <CheckCircle2 size={18} strokeWidth={1.9} />
+        <div className="group p-3.5 sm:p-4 bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) flex flex-col justify-between gap-2.5 transition-all duration-150 ease-out hover:border-border-highlight min-w-0">
+          <div className="flex items-center justify-between gap-3 w-full">
+            <span className="text-xs font-semibold text-slate-500 truncate">
+              Active Workspaces
+            </span>
+            <span className="t-icon-badge text-emerald-600 border-emerald-200/70 bg-emerald-50/90 group-hover:border-emerald-300 h-9 w-9 rounded-xl flex items-center justify-center shrink-0 transition-all duration-150 ease-out group-hover:scale-105 group-hover:shadow-sm">
+              <CheckCircle2 size={17} strokeWidth={1.9} />
+            </span>
           </div>
-          <p className="text-2xl font-bold text-slate-900 tabular-nums">
-            {activeProjects}
-          </p>
-          <p className="text-xs font-medium text-slate-500">
-            Active Workspaces
+          <p className="text-2xl font-bold text-slate-900 tabular-nums tracking-tight leading-none truncate">
+            {String(activeProjects).padStart(2, "0")}
           </p>
         </div>
 
-        <div className="p-5 bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) space-y-1 transition-all duration-150 hover:border-border-highlight">
-          <div className="w-10 h-10 rounded-xl t-icon-badge text-primary flex items-center justify-center mb-3">
-            <Layers size={18} strokeWidth={1.9} />
+        <div className="group p-3.5 sm:p-4 bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) flex flex-col justify-between gap-2.5 transition-all duration-150 ease-out hover:border-border-highlight min-w-0">
+          <div className="flex items-center justify-between gap-3 w-full">
+            <span className="text-xs font-semibold text-slate-500 truncate">
+              Connected Tasks
+            </span>
+            <span className="t-icon-badge text-primary group-hover:border-primary/35 h-9 w-9 rounded-xl flex items-center justify-center shrink-0 transition-all duration-150 ease-out group-hover:scale-105 group-hover:shadow-sm">
+              <Layers size={17} strokeWidth={1.9} />
+            </span>
           </div>
-          <p className="text-2xl font-bold text-slate-900 tabular-nums">
-            {totalTasks}
+          <p className="text-2xl font-bold text-slate-900 tabular-nums tracking-tight leading-none truncate">
+            {String(totalTasks).padStart(2, "0")}
           </p>
-          <p className="text-xs font-medium text-slate-500">Connected Tasks</p>
         </div>
 
-        <div className="p-5 bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) space-y-1 transition-all duration-150 hover:border-border-highlight">
-          <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/70 text-amber-600 flex items-center justify-center mb-3">
-            <Users size={18} strokeWidth={1.9} />
+        <div className="group p-3.5 sm:p-4 bg-surface-card rounded-xl border border-border-default shadow-(--shadow-card) flex flex-col justify-between gap-2.5 transition-all duration-150 ease-out hover:border-border-highlight min-w-0">
+          <div className="flex items-center justify-between gap-3 w-full">
+            <span className="text-xs font-semibold text-slate-500 truncate">
+              Tagged Contributors
+            </span>
+            <span className="t-icon-badge text-amber-600 border-amber-200/70 bg-amber-50/90 group-hover:border-amber-300 h-9 w-9 rounded-xl flex items-center justify-center shrink-0 transition-all duration-150 ease-out group-hover:scale-105 group-hover:shadow-sm">
+              <Users size={17} strokeWidth={1.9} />
+            </span>
           </div>
-          <p className="text-2xl font-bold text-slate-900 tabular-nums">
-            {totalMembers}
-          </p>
-          <p className="text-xs font-medium text-slate-500">
-            Tagged Contributors
+          <p className="text-2xl font-bold text-slate-900 tabular-nums tracking-tight leading-none truncate">
+            {String(totalMembers).padStart(2, "0")}
           </p>
         </div>
       </div>
 
       {/* 3. Search and Status Filter Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
         {/* Search Input */}
-        <div className="relative flex-1 max-w-md">
+        <div className="relative flex-1 max-w-md min-w-0">
           <Search
             size={16}
             className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
@@ -221,13 +231,16 @@ export const ProjectsPage = () => {
         </div>
 
         {/* Filter Tabs */}
-        <SegmentedTabs
-          tabs={PROJECT_FILTER_TABS}
-          activeTab={filter}
-          onChange={setFilter}
-          ariaLabel="Filter projects by status"
-          className="w-fit"
-        />
+        <div className="w-full lg:w-auto min-w-0 pb-1.5 md:pb-0">
+          <SegmentedTabs
+            tabs={PROJECT_FILTER_TABS}
+            activeTab={filter}
+            onChange={setFilter}
+            ariaLabel="Filter projects by status"
+            scrollable
+            className="md:w-fit"
+          />
+        </div>
       </div>
 
       {error && (
