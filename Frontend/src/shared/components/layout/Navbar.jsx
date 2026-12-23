@@ -113,7 +113,7 @@ export const Navbar = ({ onToggleSidebar }) => {
     searchResults.users.length > 0;
 
   return (
-    <header className="h-20 bg-white px-4 md:px-5 flex items-center justify-between sticky top-0 z-30 border-b border-slate-100">
+    <header className="h-20 bg-white px-4 md:px-5 flex items-center justify-between sticky top-0 z-40 border-b border-slate-100">
       {/* Left: Mobile hamburger menu & logo */}
       <div className="flex items-center gap-2 sm:gap-3 lg:hidden shrink-0">
         <button

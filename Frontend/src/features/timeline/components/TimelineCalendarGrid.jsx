@@ -1,4 +1,10 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
+import React, {
+  useState,
+  useMemo,
+  useRef,
+  useEffect,
+  useCallback,
+} from "react";
 import {
   Calendar,
   ChevronDown,
@@ -25,7 +31,10 @@ import { Button } from "../../../shared/components/ui/Button.jsx";
 import { SegmentedTabs } from "../../../shared/components/ui/SegmentedTabs.jsx";
 import { TimelineToolbar } from "./TimelineHeader.jsx";
 import { TimelineTaskBar } from "./TimelineTaskBar.jsx";
-import { TimelineMeetingCard } from "./TimelineMeetingCard.jsx";
+import {
+  TimelineMeetingCard,
+  isMeetingExpired,
+} from "./TimelineMeetingCard.jsx";
 import { TimelineTaskHoverCard } from "./TimelineTaskHoverCard.jsx";
 import { TimelineFilterPopover } from "./TimelineFilterPopover.jsx";
 import { formatDate } from "../../../shared/utils/formatDate.js";
@@ -45,7 +54,7 @@ import {
   DEFAULT_TIMELINE_FILTERS,
 } from "../utils/timelineDateUtils.js";
 
-const CALENDAR_TRACK_COLOR = "#10B981";
+const CALENDAR_TRACK_COLOR = "#f59e0b";
 
 const PRIORITY_BADGE_MAP = {
   URGENT: { letter: "U", cls: "text-rose-600" },
@@ -58,7 +67,7 @@ function StatusGlyph({ statusKey, overdue, isMilestone }) {
   if (isMilestone) {
     return (
       <span
-        className="w-2.5 h-2.5 rotate-45 rounded-[2px] bg-primary shrink-0 inline-block"
+        className="w-2.5 h-2.5 rotate-45 rounded-xs bg-primary shrink-0 inline-block"
         title="Milestone"
       />
     );
@@ -75,7 +84,9 @@ function StatusGlyph({ statusKey, overdue, isMilestone }) {
   if (statusKey === "IN_REVIEW") {
     return <Eye size={14} className="text-amber-500 shrink-0" />;
   }
-  return <Circle size={13} className="text-slate-400 fill-slate-300/60 shrink-0" />;
+  return (
+    <Circle size={13} className="text-slate-400 fill-slate-300/60 shrink-0" />
+  );
 }
 
 /**
@@ -106,10 +117,10 @@ const TimelineRowGridLines = React.memo(function TimelineRowGridLines({
               interval.isCurrentHour
                 ? "bg-primary-light/45"
                 : interval.isToday && viewMode !== "Day"
-                ? "bg-primary-light/20"
-                : interval.isWeekend
-                ? "bg-slate-50/70"
-                : ""
+                  ? "bg-primary-light/20"
+                  : interval.isWeekend
+                    ? "bg-slate-50/70"
+                    : ""
             }`}
           />
         ))}
@@ -154,8 +165,8 @@ const TaskTimelineRow = React.memo(function TaskTimelineRow({
     Array.isArray(task.assignees) && task.assignees.length > 0
       ? task.assignees[0]
       : task.assignedTo
-      ? { name: task.assignedTo }
-      : task.creator || null;
+        ? { name: task.assignedTo }
+        : task.creator || null;
 
   const scheduleTooltip = `Scheduled: ${
     task.startDate ? formatDate(task.startDate) : "No start"
@@ -167,7 +178,7 @@ const TaskTimelineRow = React.memo(function TaskTimelineRow({
         <button
           type="button"
           onClick={() => onTaskClick?.(task)}
-          className={`${leftColWidthClass} h-[46px] pl-10 pr-3 flex items-center justify-between gap-2 border-r border-slate-200/80 bg-white group-hover:bg-slate-50 sticky left-0 z-20 shadow-[1px_0_4px_rgba(15,23,42,0.03)] text-left cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40`}
+          className={`${leftColWidthClass} h-11.5 pl-10 pr-3 flex items-center justify-between gap-2 border-r border-slate-200/80 bg-white group-hover:bg-slate-50 sticky left-0 z-20 shadow-[1px_0_4px_rgba(15,23,42,0.03)] text-left cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40`}
         >
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <StatusGlyph
@@ -180,8 +191,8 @@ const TaskTimelineRow = React.memo(function TaskTimelineRow({
                 isCompleted
                   ? "text-slate-400 line-through"
                   : overdue
-                  ? "text-rose-700 group-hover:text-rose-800"
-                  : "text-slate-700 group-hover:text-primary"
+                    ? "text-rose-700 group-hover:text-rose-800"
+                    : "text-slate-700 group-hover:text-primary"
               }`}
               title={task.title}
             >
@@ -211,7 +222,7 @@ const TaskTimelineRow = React.memo(function TaskTimelineRow({
         </button>
       )}
 
-      <div className="flex-1 h-[46px] relative min-w-0 overflow-hidden">
+      <div className="flex-1 h-11.5 relative min-w-0 overflow-hidden">
         <TimelineRowGridLines
           intervals={intervals}
           viewMode={viewMode}
@@ -291,6 +302,10 @@ export const TimelineCalendarGrid = ({
   onNext,
   onToday,
   onOpenCreateMeeting,
+  currentUserId = "",
+  currentUserRole = "",
+  onEditMeeting,
+  onDeleteMeeting,
   userTimezone = "",
   hasActiveFilters = false,
   onTaskClick,
@@ -299,12 +314,16 @@ export const TimelineCalendarGrid = ({
 }) => {
   const [collapsedProjects, setCollapsedProjects] = useState({});
   const [groupExpandedOverrides, setGroupExpandedOverrides] = useState({});
+  const [showExpiredMeetings, setShowExpiredMeetings] = useState(false);
   const [showWorkItems, setShowWorkItems] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
 
   // Restore Work Items sidebar automatically when resizing up to tablet/desktop
   useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
       return undefined;
     }
     const mq = window.matchMedia("(min-width: 768px)");
@@ -325,7 +344,7 @@ export const TimelineCalendarGrid = ({
     const chips = [];
     if (filters.project && filters.project !== "ALL") {
       const proj = projects.find(
-        (p) => String(p.id || p._id) === String(filters.project)
+        (p) => String(p.id || p._id) === String(filters.project),
       );
       chips.push({
         key: "project",
@@ -360,7 +379,7 @@ export const TimelineCalendarGrid = ({
     }
     if (filters.assignee && filters.assignee !== "ALL") {
       const person = assignees.find(
-        (a) => String(a.id) === String(filters.assignee)
+        (a) => String(a.id) === String(filters.assignee),
       );
       chips.push({
         key: "assignee",
@@ -375,7 +394,9 @@ export const TimelineCalendarGrid = ({
       chips.push({
         key: "completedMode",
         label:
-          filters.completedMode === "HIDE" ? "Hide Completed" : "Completed Only",
+          filters.completedMode === "HIDE"
+            ? "Hide Completed"
+            : "Completed Only",
         resetValue: "ALL",
       });
     }
@@ -386,7 +407,12 @@ export const TimelineCalendarGrid = ({
         resetValue: false,
       });
     }
-    if (filters.startDate || filters.dueDate || filters.rangeStart || filters.rangeEnd) {
+    if (
+      filters.startDate ||
+      filters.dueDate ||
+      filters.rangeStart ||
+      filters.rangeEnd
+    ) {
       chips.push({
         key: "dates",
         label: "Date Filter",
@@ -402,7 +428,7 @@ export const TimelineCalendarGrid = ({
     if (chip.statusValue) {
       onFilterChange?.(
         "statuses",
-        (filters.statuses || []).filter((s) => s !== chip.statusValue)
+        (filters.statuses || []).filter((s) => s !== chip.statusValue),
       );
     } else if (chip.isDates) {
       onApplyFilters?.({
@@ -428,7 +454,7 @@ export const TimelineCalendarGrid = ({
     primaryHeader,
   } = useMemo(
     () => generateTimelineRange(anchorDate, viewMode, userTimezone),
-    [anchorDate, viewMode, userTimezone]
+    [anchorDate, viewMode, userTimezone],
   );
 
   useEffect(() => {
@@ -452,7 +478,7 @@ export const TimelineCalendarGrid = ({
         { startDate: startIso, dueDate: endIso },
         timelineStart,
         timelineEnd,
-        viewMode
+        viewMode,
       );
       return { ...m, ...pos };
     });
@@ -473,7 +499,7 @@ export const TimelineCalendarGrid = ({
           task,
           timelineStart,
           timelineEnd,
-          viewMode
+          viewMode,
         );
         const normStatus = normalizeTaskStatus(task.status);
         buckets[normStatus].push({ ...task, ...pos });
@@ -482,7 +508,7 @@ export const TimelineCalendarGrid = ({
       return STATUS_GROUP_ORDER.filter((key) => buckets[key].length > 0).map(
         (key) => {
           const items = buckets[key].sort(
-            (a, b) => a.startDate.getTime() - b.startDate.getTime()
+            (a, b) => a.startDate.getTime() - b.startDate.getTime(),
           );
           return {
             statusKey: key,
@@ -490,7 +516,7 @@ export const TimelineCalendarGrid = ({
             tasks: items,
             count: items.length,
           };
-        }
+        },
       );
     };
 
@@ -594,7 +620,7 @@ export const TimelineCalendarGrid = ({
       }
       return statusKey !== "COMPLETED";
     },
-    [groupExpandedOverrides]
+    [groupExpandedOverrides],
   );
 
   const toggleGroupExpand = useCallback((trackId, statusKey) => {
@@ -612,7 +638,7 @@ export const TimelineCalendarGrid = ({
       if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
       setHoveredData({ task, colorTokens, projectName, anchorRect });
     },
-    []
+    [],
   );
 
   const handleHoverEnd = useCallback(() => {
@@ -656,7 +682,7 @@ export const TimelineCalendarGrid = ({
 
   const leftColWidthClass = "w-[260px] md:w-[290px] lg:w-[310px] xl:w-[330px]";
   const hasAnyVisibleContent = tracks.some(
-    (t) => t.taskCount > 0 || !hasActiveFilters
+    (t) => t.taskCount > 0 || !hasActiveFilters,
   );
 
   return (
@@ -714,12 +740,14 @@ export const TimelineCalendarGrid = ({
           <h3 className="text-sm font-bold text-slate-800">
             Failed to load schedule timeline
           </h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">{error}</p>
+          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+            {error}
+          </p>
         </div>
       ) : (
         <div
           ref={scrollContainerRef}
-          className="overflow-auto min-h-[480px] max-h-[76vh] select-none relative"
+          className="overflow-auto min-h-120 max-h-[76vh] select-none relative"
         >
           <div className="min-w-full w-max">
             {/* Sticky Split-Pane Header Row */}
@@ -753,7 +781,9 @@ export const TimelineCalendarGrid = ({
                       <input
                         type="text"
                         value={filters.search}
-                        onChange={(e) => onFilterChange?.("search", e.target.value)}
+                        onChange={(e) =>
+                          onFilterChange?.("search", e.target.value)
+                        }
                         placeholder="Search tasks..."
                         className="w-full h-8.5 pl-8 pr-2.5 text-xs bg-slate-50 border border-slate-200/90 rounded-lg text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
                       />
@@ -826,9 +856,11 @@ export const TimelineCalendarGrid = ({
               )}
 
               {/* Right Sticky Date / Hour Header — Unified 2-row architecture across all 4 views */}
-              <div className={`flex-1 ${timelineMinWidthClass} min-h-[92px] flex flex-col justify-between relative bg-[#FAFBFD]`}>
+              <div
+                className={`flex-1 ${timelineMinWidthClass} min-h-23 flex flex-col justify-between relative bg-[#FAFBFD]`}
+              >
                 {viewMode === "Quarter" && monthGroups.length > 0 ? (
-                  <div className="h-[30px] flex border-b border-slate-200/70 bg-white/90 shrink-0">
+                  <div className="h-7.5 flex border-b border-slate-200/70 bg-white/90 shrink-0">
                     {monthGroups.map((mg) => (
                       <div
                         key={mg.id}
@@ -840,7 +872,7 @@ export const TimelineCalendarGrid = ({
                     ))}
                   </div>
                 ) : (
-                  <div className="h-[30px] px-4 border-b border-slate-200/70 bg-white/90 flex items-center justify-between gap-3 shrink-0">
+                  <div className="h-7.5 px-4 border-b border-slate-200/70 bg-white/90 flex items-center justify-between gap-3 shrink-0">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-slate-800">
                         {primaryHeader}
@@ -882,10 +914,10 @@ export const TimelineCalendarGrid = ({
                         interval.isCurrentHour
                           ? "bg-primary-light/85"
                           : interval.isToday && viewMode !== "Day"
-                          ? "bg-primary-light/30"
-                          : interval.isWeekend
-                          ? "bg-slate-50/70"
-                          : ""
+                            ? "bg-primary-light/30"
+                            : interval.isWeekend
+                              ? "bg-slate-50/70"
+                              : ""
                       }`}
                     >
                       {viewMode === "Day" ? (
@@ -920,7 +952,9 @@ export const TimelineCalendarGrid = ({
                         <>
                           <span
                             className={`text-[10px] font-bold uppercase tracking-tight leading-none ${
-                              interval.isToday ? "text-primary" : "text-slate-400"
+                              interval.isToday
+                                ? "text-primary"
+                                : "text-slate-400"
                             }`}
                           >
                             {interval.label}
@@ -953,27 +987,35 @@ export const TimelineCalendarGrid = ({
             {tracks.length > 0 && hasAnyVisibleContent ? (
               <div className="divide-y divide-slate-200/70">
                 {tracks.map((track) => {
-                  const isProjectCollapsed = Boolean(collapsedProjects[track.id]);
-                  const isEmptyProject = track.taskCount === 0 && !track.isCalendar;
+                  const isProjectCollapsed = Boolean(
+                    collapsedProjects[track.id],
+                  );
+                  const isEmptyProject =
+                    track.taskCount === 0 && !track.isCalendar;
 
                   return (
                     <div key={track.id} className="bg-white">
                       {/* 42px Project Header Row */}
-                      <div className={`flex transition-colors border-b border-slate-200/70 ${
-                        track.isCalendar
-                          ? "bg-emerald-50/50 hover:bg-emerald-50"
-                          : "bg-slate-50/75 hover:bg-slate-100/70"
-                      }`}>
+                      <div
+                        className={`flex transition-colors border-b border-slate-200/70 ${
+                          track.isCalendar
+                            ? "bg-amber-50/45 hover:bg-amber-50/80"
+                            : "bg-slate-50/75 hover:bg-slate-100/70"
+                        }`}
+                      >
                         {showWorkItems && (
                           <div
-                            className={`${leftColWidthClass} h-[42px] px-3 flex items-center justify-between border-r border-slate-200/80 sticky left-0 z-20 shadow-[1px_0_4px_rgba(15,23,42,0.03)] shrink-0 ${
-                              track.isCalendar ? "bg-emerald-50" : "bg-slate-50"
+                            className={`${leftColWidthClass} h-10.5 px-3 flex items-center justify-between border-r border-slate-200/80 sticky left-0 z-20 shadow-[1px_0_4px_rgba(15,23,42,0.03)] shrink-0 ${
+                              track.isCalendar
+                                ? "bg-amber-50/70"
+                                : "bg-slate-50"
                             }`}
                           >
                             <button
                               type="button"
                               onClick={() =>
-                                !isEmptyProject && toggleProjectCollapse(track.id)
+                                !isEmptyProject &&
+                                toggleProjectCollapse(track.id)
                               }
                               disabled={isEmptyProject}
                               className={`flex items-center gap-2 min-w-0 flex-1 text-left ${
@@ -996,7 +1038,7 @@ export const TimelineCalendarGrid = ({
                               <span
                                 className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
                                   track.isCalendar
-                                    ? "bg-emerald-50 border border-emerald-200 text-emerald-700"
+                                    ? "bg-white border border-amber-200/80 text-amber-800"
                                     : "bg-white border border-slate-200/90 text-slate-600"
                                 }`}
                               >
@@ -1014,14 +1056,14 @@ export const TimelineCalendarGrid = ({
                               {track.isCalendar
                                 ? track.taskCount
                                 : track.taskCount === 0
-                                ? "0"
-                                : `${track.completedCount}/${track.taskCount}`}
+                                  ? "0"
+                                  : `${track.completedCount}/${track.taskCount}`}
                             </span>
                           </div>
                         )}
 
                         <div
-                          className={`flex-1 ${timelineMinWidthClass} h-[42px] relative`}
+                          className={`flex-1 ${timelineMinWidthClass} h-10.5 relative`}
                         >
                           <TimelineRowGridLines
                             intervals={intervals}
@@ -1035,7 +1077,8 @@ export const TimelineCalendarGrid = ({
                           ) : isProjectCollapsed ? (
                             <div className="relative z-10 flex items-center px-3 h-full text-[11px] text-slate-400">
                               {track.taskCount}{" "}
-                              {track.taskCount === 1 ? "item" : "items"} collapsed
+                              {track.taskCount === 1 ? "item" : "items"}{" "}
+                              collapsed
                             </div>
                           ) : null}
                         </div>
@@ -1048,21 +1091,23 @@ export const TimelineCalendarGrid = ({
                           <div className="flex border-b border-slate-100/90">
                             {showWorkItems && (
                               <div
-                                className={`${leftColWidthClass} h-[40px] pl-9 pr-3 flex items-center justify-between gap-2 border-r border-slate-200/80 bg-white sticky left-0 z-20 shrink-0 text-[11px] italic text-slate-400`}
+                                className={`${leftColWidthClass} h-10 pl-9 pr-3 flex items-center justify-between gap-2 border-r border-slate-200/80 bg-white sticky left-0 z-20 shrink-0 text-[11px] italic text-slate-400`}
                               >
                                 <span>No meetings scheduled</span>
                                 {onOpenCreateMeeting && (
                                   <button
                                     type="button"
                                     onClick={onOpenCreateMeeting}
-                                    className="not-italic text-[10px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
+                                    className="not-italic text-[10px] font-semibold text-amber-700 hover:text-amber-800 hover:underline cursor-pointer"
                                   >
                                     + Schedule
                                   </button>
                                 )}
                               </div>
                             )}
-                            <div className={`flex-1 ${timelineMinWidthClass} h-[40px] relative`}>
+                            <div
+                              className={`flex-1 ${timelineMinWidthClass} h-10 relative`}
+                            >
                               <TimelineRowGridLines
                                 intervals={intervals}
                                 viewMode={viewMode}
@@ -1074,96 +1119,248 @@ export const TimelineCalendarGrid = ({
 
                       {track.isCalendar &&
                         !isProjectCollapsed &&
-                        track.meetingItems?.map((meeting) => (
-                          <div
-                            key={meeting.id || meeting._id}
-                            className="flex border-b border-slate-100/90 hover:bg-emerald-50/25 transition-colors"
-                          >
-                            {showWorkItems && (
+                        track.meetingItems &&
+                        track.meetingItems.length > 0 &&
+                        (() => {
+                          const activeMeetings = track.meetingItems.filter(
+                            (m) => !isMeetingExpired(m),
+                          );
+                          const expiredMeetings = track.meetingItems.filter(
+                            (m) => isMeetingExpired(m),
+                          );
+
+                          const renderMeetingRow = (meeting) => {
+                            const creatorId = String(
+                              meeting.createdBy?.id ||
+                                meeting.createdBy?._id ||
+                                meeting.createdBy ||
+                                "",
+                            );
+                            const canManage =
+                              Boolean(
+                                currentUserId &&
+                                creatorId === String(currentUserId),
+                              ) ||
+                              String(currentUserRole || "").toLowerCase() ===
+                                "admin";
+                            const expired = isMeetingExpired(meeting);
+                            return (
                               <div
-                                className={`${leftColWidthClass} h-[46px] pl-8 pr-3 flex items-center justify-between gap-2 border-r border-slate-200/80 bg-white sticky left-0 z-20 shrink-0`}
+                                key={meeting.id || meeting._id}
+                                className={`flex border-b border-slate-100/90 transition-colors ${
+                                  expired
+                                    ? "bg-slate-50/40"
+                                    : "hover:bg-amber-50/35"
+                                }`}
                               >
-                                <div className="flex items-center gap-2 min-w-0 flex-1">
-                                  <Video
-                                    size={14}
-                                    className="text-emerald-600 shrink-0"
-                                  />
-                                  <span
-                                    className="text-xs font-medium text-slate-800 truncate"
-                                    title={meeting.title}
+                                {showWorkItems && (
+                                  <div
+                                    className={`${leftColWidthClass} h-18 pl-8 pr-3 flex items-center justify-between gap-2 border-r border-slate-200/80 bg-white sticky left-0 z-20 shrink-0`}
                                   >
-                                    {meeting.title}
-                                  </span>
-                                </div>
-                                {meeting.meetLink && (
-                                  <div className="flex items-center gap-1.5 shrink-0">
-                                    <button
-                                      type="button"
-                                      onClick={(e) =>
-                                        handleCopyMeetLink(e, meeting.meetLink)
-                                      }
-                                      title="Copy Google Meet link"
-                                      className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer"
-                                    >
-                                      <Copy size={12} />
-                                    </button>
-                                    <a
-                                      href={meeting.meetLink}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="h-6 px-2 rounded-md bg-[#00832D] hover:bg-[#006B24] text-white text-[10px] font-bold inline-flex items-center transition-colors"
-                                    >
-                                      Join
-                                    </a>
+                                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                                      <img
+                                        src="/Google_Meet_icon.svg"
+                                        alt="Google Meet"
+                                        className={`w-4 h-4 shrink-0 ${expired ? "grayscale opacity-60" : ""}`}
+                                      />
+                                      <span
+                                        className={`text-xs font-medium truncate ${
+                                          expired
+                                            ? "text-slate-400 line-through"
+                                            : "text-slate-800"
+                                        }`}
+                                        title={meeting.title}
+                                      >
+                                        {meeting.title}
+                                      </span>
+                                    </div>
+                                    {meeting.meetLink &&
+                                      (expired ? (
+                                        <span className="h-6 px-2 rounded-md bg-slate-200 text-slate-500 text-[10px] font-semibold inline-flex items-center select-none shrink-0">
+                                          Expired
+                                        </span>
+                                      ) : (
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          <button
+                                            type="button"
+                                            onClick={(e) =>
+                                              handleCopyMeetLink(
+                                                e,
+                                                meeting.meetLink,
+                                              )
+                                            }
+                                            title="Copy Google Meet link"
+                                            className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer"
+                                          >
+                                            <Copy size={12} />
+                                          </button>
+                                          <a
+                                            href={meeting.meetLink}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="h-6 px-2 rounded-md bg-amber-400/90 hover:bg-amber-400 text-amber-950 text-[10px] font-semibold inline-flex items-center transition-colors"
+                                          >
+                                            Join
+                                          </a>
+                                        </div>
+                                      ))}
                                   </div>
                                 )}
-                              </div>
-                            )}
 
-                            <div
-                              className={`flex-1 ${timelineMinWidthClass} h-[46px] relative`}
-                            >
-                              <TimelineRowGridLines
-                                intervals={intervals}
-                                viewMode={viewMode}
-                                todayPositionPercent={todayPositionPercent}
-                              />
-                              {meeting.isVisible ? (
-                                <TimelineMeetingCard
-                                  meeting={meeting}
-                                  leftPercent={meeting.leftPercent}
-                                  widthPercent={meeting.widthPercent}
-                                />
-                              ) : (
                                 <div
-                                  className={`relative z-10 flex items-center h-full px-2.5 ${
-                                    meeting.isOutOfViewBefore
-                                      ? "justify-start"
-                                      : "justify-end"
-                                  }`}
+                                  className={`flex-1 ${timelineMinWidthClass} h-18 relative`}
                                 >
-                                  <button
-                                    type="button"
-                                    onClick={() => onJumpToDate?.(meeting.date)}
-                                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full cursor-pointer"
+                                  <TimelineRowGridLines
+                                    intervals={intervals}
+                                    viewMode={viewMode}
+                                    todayPositionPercent={todayPositionPercent}
+                                  />
+                                  {meeting.isVisible ? (
+                                    <TimelineMeetingCard
+                                      meeting={meeting}
+                                      leftPercent={meeting.leftPercent}
+                                      widthPercent={meeting.widthPercent}
+                                      canManage={canManage}
+                                      onEdit={onEditMeeting}
+                                      onDelete={onDeleteMeeting}
+                                    />
+                                  ) : (
+                                    <div
+                                      className={`relative z-10 flex items-center h-full px-2.5 ${
+                                        meeting.isOutOfViewBefore
+                                          ? "justify-start"
+                                          : "justify-end"
+                                      }`}
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onJumpToDate?.(meeting.date)
+                                        }
+                                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 hover:text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full cursor-pointer"
+                                      >
+                                        {meeting.isOutOfViewBefore ? (
+                                          <>
+                                            <ArrowLeft size={10} />
+                                            <span>Earlier</span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <span>Later</span>
+                                            <ArrowRight size={10} />
+                                          </>
+                                        )}
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          };
+
+                          return (
+                            <>
+                              {activeMeetings.length === 0 && (
+                                <div className="flex border-b border-slate-100/90">
+                                  {showWorkItems && (
+                                    <div
+                                      className={`${leftColWidthClass} h-9.5 pl-9 pr-3 flex items-center justify-between gap-2 border-r border-slate-200/80 bg-white sticky left-0 z-20 shrink-0 text-[11px] italic text-slate-400`}
+                                    >
+                                      <span>No upcoming meetings</span>
+                                      {onOpenCreateMeeting && (
+                                        <button
+                                          type="button"
+                                          onClick={onOpenCreateMeeting}
+                                          className="not-italic text-[10px] font-semibold text-amber-700 hover:text-amber-800 hover:underline cursor-pointer"
+                                        >
+                                          + Schedule
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                  <div
+                                    className={`flex-1 ${timelineMinWidthClass} h-9.5 relative`}
                                   >
-                                    {meeting.isOutOfViewBefore ? (
-                                      <>
-                                        <ArrowLeft size={10} />
-                                        <span>Earlier</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <span>Later</span>
-                                        <ArrowRight size={10} />
-                                      </>
-                                    )}
-                                  </button>
+                                    <TimelineRowGridLines
+                                      intervals={intervals}
+                                      viewMode={viewMode}
+                                      todayPositionPercent={
+                                        todayPositionPercent
+                                      }
+                                    />
+                                  </div>
                                 </div>
                               )}
-                            </div>
-                          </div>
-                        ))}
+
+                              {activeMeetings.map(renderMeetingRow)}
+
+                              {expiredMeetings.length > 0 && (
+                                <>
+                                  <div
+                                    onClick={() =>
+                                      setShowExpiredMeetings((prev) => !prev)
+                                    }
+                                    role="button"
+                                    tabIndex={0}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter" || e.key === " ") {
+                                        e.preventDefault();
+                                        setShowExpiredMeetings((prev) => !prev);
+                                      }
+                                    }}
+                                    className="flex border-b border-slate-100/90 bg-slate-50/70 hover:bg-slate-100/70 cursor-pointer transition-colors"
+                                  >
+                                    {showWorkItems && (
+                                      <div
+                                        className={`${leftColWidthClass} h-8 pl-8 pr-3 flex items-center gap-1.5 border-r border-slate-200/80 bg-slate-50/90 sticky left-0 z-20 shrink-0`}
+                                      >
+                                        {showExpiredMeetings ? (
+                                          <ChevronDown
+                                            size={13}
+                                            className="text-slate-400 shrink-0"
+                                          />
+                                        ) : (
+                                          <ChevronRight
+                                            size={13}
+                                            className="text-slate-400 shrink-0"
+                                          />
+                                        )}
+                                        <span className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-500">
+                                          Expired
+                                        </span>
+                                        <span className="text-[10px] font-semibold text-slate-500 bg-slate-200/80 px-1.5 py-0.5 rounded-full leading-none tabular-nums">
+                                          {expiredMeetings.length}
+                                        </span>
+                                      </div>
+                                    )}
+                                    <div
+                                      className={`flex-1 ${timelineMinWidthClass} h-8 relative`}
+                                    >
+                                      <TimelineRowGridLines
+                                        intervals={intervals}
+                                        viewMode={viewMode}
+                                        todayPositionPercent={
+                                          todayPositionPercent
+                                        }
+                                      />
+                                      {!showExpiredMeetings && (
+                                        <div className="relative z-10 flex items-center px-3 h-full text-[10.5px] text-slate-400">
+                                          {expiredMeetings.length}{" "}
+                                          {expiredMeetings.length === 1
+                                            ? "expired meeting"
+                                            : "expired meetings"}{" "}
+                                          hidden
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                  {showExpiredMeetings &&
+                                    expiredMeetings.map(renderMeetingRow)}
+                                </>
+                              )}
+                            </>
+                          );
+                        })()}
 
                       {/* Status Groups & Child Tasks */}
                       {!track.isCalendar &&
@@ -1171,7 +1368,7 @@ export const TimelineCalendarGrid = ({
                         track.statusGroups.map((group) => {
                           const expanded = isGroupExpanded(
                             track.id,
-                            group.statusKey
+                            group.statusKey,
                           );
 
                           return (
@@ -1182,9 +1379,12 @@ export const TimelineCalendarGrid = ({
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      toggleGroupExpand(track.id, group.statusKey)
+                                      toggleGroupExpand(
+                                        track.id,
+                                        group.statusKey,
+                                      )
                                     }
-                                    className={`${leftColWidthClass} h-[34px] pl-7 pr-3 flex items-center justify-between gap-2 border-r border-slate-200/80 bg-white sticky left-0 z-20 shadow-[1px_0_4px_rgba(15,23,42,0.02)] text-left cursor-pointer shrink-0`}
+                                    className={`${leftColWidthClass} h-8.5 pl-7 pr-3 flex items-center justify-between gap-2 border-r border-slate-200/80 bg-white sticky left-0 z-20 shadow-[1px_0_4px_rgba(15,23,42,0.02)] text-left cursor-pointer shrink-0`}
                                   >
                                     <span className="flex items-center gap-2 min-w-0">
                                       {expanded ? (
@@ -1216,7 +1416,7 @@ export const TimelineCalendarGrid = ({
                                 )}
 
                                 <div
-                                  className={`flex-1 ${timelineMinWidthClass} h-[34px] relative`}
+                                  className={`flex-1 ${timelineMinWidthClass} h-8.5 relative`}
                                 >
                                   <TimelineRowGridLines
                                     intervals={intervals}

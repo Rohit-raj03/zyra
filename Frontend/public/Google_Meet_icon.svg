@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 87.5 72" width="87.5" height="72">
-  <path fill="#00832d" d="M49.5 36l8.53 9.75 11.47 7.33 2-17.02-2-16.64-11.69 6.44z"/>
-  <path fill="#0066da" d="M0 51.5V66c0 3.315 2.685 6 6 6h14.5l3-10.96-3-9.54-9.95-3z"/>
-  <path fill="#e94235" d="M20.5 0L0 20.5l10.55 3 9.95-3 2.95-9.41z"/>
-  <path fill="#2684fc" d="M20.5 20.5H0v31h20.5z"/>
-  <path fill="#00ac47" d="M82.6 8.68L69.5 19.42v33.66l13.16 10.79c1.97 1.54 4.85.135 4.85-2.37V11c0-2.535-2.945-3.925-4.91-2.32zM49.5 36v15.5h-29V72h43c3.315 0 6-2.685 6-6V53.08z"/>
-  <path fill="#ffba00" d="M63.5 0h-43v20.5h29V36l20-16.57V6c0-3.315-2.685-6-6-6z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffc700" /><stop offset=".55" stop-color="#ffd900" /><stop offset="1" stop-color="#ffe000" /></linearGradient><radialGradient id="b" cx="1" cy=".52" r=".48"><stop offset="0" stop-color="#ffb8d4" stop-opacity=".98" /><stop offset=".4" stop-color="#ffc9dd" stop-opacity=".65" /><stop offset="1" stop-color="#ffe000" stop-opacity="0" /></radialGradient></defs><path d="M68 36.5 83.5 25.2c3.9-2.8 8.7-.3 8.7 4.5v36.6c0 4.8-4.8 7.3-8.7 4.5L68 59.5z" fill="#ffa000" /><path id="c" d="M27 13.5h32a9 9 0 0 1 9 9v51a9 9 0 0 1-9 9H13a9 9 0 0 1-9-9v-37a23 23 0 0 1 23-23z" fill="url(#a)" /><use href="#c" fill="url(#b)" /><circle cx="18.2" cy="66.5" r="7.2" fill="#fff" /></svg>

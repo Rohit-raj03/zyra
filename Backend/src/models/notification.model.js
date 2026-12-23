@@ -26,6 +26,7 @@ const notificationSchema = new mongoose.Schema(
         "team_update",
         "document_update",
         "message",
+        "meeting_invite",
         "general",
       ],
       default: "general",
@@ -64,7 +65,7 @@ const notificationSchema = new mongoose.Schema(
     },
     entityType: {
       type: String,
-      enum: ["task", "project", "document", "team", "message", "system"],
+      enum: ["task", "project", "document", "team", "message", "meeting", "system"],
       default: undefined,
     },
     entityId: {

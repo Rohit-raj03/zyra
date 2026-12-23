@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { IncomingCallModal } from "../../features/timeline/components/IncomingCallModal.jsx";
 import {
   connectSocket,
   disconnectSocket,
@@ -43,10 +44,12 @@ export const RealtimeProvider = ({ children }) => {
   const dispatch = useDispatch();
   const isAuthenticated = useSelector((state) => state.auth?.isAuthenticated);
   const token = useSelector((state) => state.auth?.token);
+  const [activeSocket, setActiveSocket] = useState(null);
 
   useEffect(() => {
     if (!isAuthenticated || !token) {
       disconnectSocket();
+      setActiveSocket(null);
       return undefined;
     }
 
@@ -69,7 +72,11 @@ export const RealtimeProvider = ({ children }) => {
       },
     });
 
-    if (!socket) return undefined;
+    if (!socket) {
+      setActiveSocket(null);
+      return undefined;
+    }
+    setActiveSocket(socket);
 
     const handlePresenceList = (payload) => {
       setPresenceSnapshot(payload?.users || []);
@@ -172,7 +179,12 @@ export const RealtimeProvider = ({ children }) => {
     };
   }, [isAuthenticated, token, dispatch]);
 
-  return children;
+  return (
+    <>
+      {children}
+      <IncomingCallModal socket={activeSocket} />
+    </>
+  );
 };
 
 export default RealtimeProvider;

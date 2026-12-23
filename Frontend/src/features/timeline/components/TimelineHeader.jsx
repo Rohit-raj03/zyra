@@ -1,10 +1,5 @@
 import React, { useRef } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Calendar,
-  Plus,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Calendar, Plus } from "lucide-react";
 import { Button } from "../../../shared/components/ui/Button.jsx";
 import { SegmentedTabs } from "../../../shared/components/ui/SegmentedTabs.jsx";
 import { BRAND } from "../../../shared/constants/branding.js";
@@ -21,7 +16,8 @@ export const TimelineHeader = () => {
           Timeline &amp; Schedule
         </h1>
         <p className="text-xs text-slate-500 mt-0.5">
-          Project roadmap, deliverable tracks, and Gantt milestone schedule &bull; {BRAND.PRODUCT_SHORT_ATTRIBUTION}
+          Project roadmap, deliverable tracks, and Gantt milestone schedule
+          &bull; {BRAND.PRODUCT_SHORT_ATTRIBUTION}
         </p>
       </div>
     </div>
@@ -74,7 +70,7 @@ export const TimelineToolbar = ({
     <div className="p-3 border-b border-slate-200/80 bg-white flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
       {/* Left Group: Date Navigation Pill (aligned to left panel width) + View Switcher */}
       <div className="flex flex-wrap sm:flex-nowrap items-center gap-6 w-full lg:w-auto min-w-0">
-        <div className="inline-flex items-center justify-between gap-0.5 bg-slate-50/90 p-1 rounded-xl border border-slate-200/80 w-full md:w-[266px] lg:w-[286px] xl:w-[306px] shrink-0">
+        <div className="inline-flex items-center justify-between gap-0.5 bg-slate-50/90 p-1 rounded-xl border border-slate-200/80 w-full md:w-66.5 lg:w-71.5 xl:w-76.5 shrink-0">
           <button
             type="button"
             onClick={onPrev}
@@ -116,7 +112,10 @@ export const TimelineToolbar = ({
             <ChevronRight size={15} />
           </button>
 
-          <div className="w-px h-4 bg-slate-200 mx-0.5 shrink-0" aria-hidden="true" />
+          <div
+            className="w-px h-4 bg-slate-200 mx-0.5 shrink-0"
+            aria-hidden="true"
+          />
 
           <button
             type="button"
@@ -146,7 +145,7 @@ export const TimelineToolbar = ({
           <img
             src="/Google_Meet_icon.svg"
             alt="Google Meet"
-            className="w-4 h-4 shrink-0"
+            className="w-5 h-5 shrink-0"
           />
           <span>Create Meeting Link</span>
         </button>

@@ -81,11 +81,14 @@ export const TimelinePage = () => {
   const [onlyMine, setOnlyMine] = useState(true);
   const [projectScopeTasks, setProjectScopeTasks] = useState(null);
   const [projectScopeLoading, setProjectScopeLoading] = useState(false);
+  const [projectScopeError, setProjectScopeError] = useState("");
+  const [scheduleRetryTick, setScheduleRetryTick] = useState(0);
   const [filters, setFilters] = useState(DEFAULT_TIMELINE_FILTERS);
 
   // Meetings State
   const [meetings, setMeetings] = useState([]);
   const [isCreateMeetingOpen, setIsCreateMeetingOpen] = useState(false);
+  const [editingMeeting, setEditingMeeting] = useState(null);
 
   // Task Details Modal & Creation State
   const [selectedTask, setSelectedTask] = useState(null);
@@ -121,7 +124,16 @@ export const TimelinePage = () => {
     );
   }, []);
 
+  const handleMeetingUpdated = useCallback((updatedMeeting) => {
+    const targetId = String(updatedMeeting?.id || updatedMeeting?._id || "");
+    if (!targetId) return;
+    setMeetings((prev) =>
+      prev.map((m) => (String(m.id || m._id) === targetId ? updatedMeeting : m))
+    );
+  }, []);
+
   useSocketEvent(SOCKET_EVENTS.MEETING_CREATED, handleMeetingCreated);
+  useSocketEvent(SOCKET_EVENTS.MEETING_UPDATED, handleMeetingUpdated);
   useSocketEvent(SOCKET_EVENTS.MEETING_DELETED, handleMeetingDeleted);
 
   // Fetch full project-scoped tasks when switching to "My Projects" tab
@@ -129,15 +141,22 @@ export const TimelinePage = () => {
     if (onlyMine || projectScopeTasks !== null) return undefined;
     let cancelled = false;
     setProjectScopeLoading(true);
+    setProjectScopeError("");
     taskService
       .getTasks({ scope: "projects" })
       .then((res) => {
         if (!cancelled) {
           setProjectScopeTasks(res?.tasks || res?.data || []);
+          setProjectScopeError("");
         }
       })
-      .catch(() => {
-        if (!cancelled) setProjectScopeTasks([]);
+      .catch((err) => {
+        if (!cancelled) {
+          // Keep projectScopeTasks as null so Retry or re-entering tab fetches again
+          setProjectScopeError(
+            err?.message || "Failed to load project tasks. Please retry."
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setProjectScopeLoading(false);
@@ -145,7 +164,7 @@ export const TimelinePage = () => {
     return () => {
       cancelled = true;
     };
-  }, [onlyMine, projectScopeTasks]);
+  }, [onlyMine, projectScopeTasks, scheduleRetryTick]);
 
   const userTimezone = user?.timezone || "";
 
@@ -360,6 +379,21 @@ export const TimelinePage = () => {
   };
 
   const handleCreateMeeting = async (meetingPayload) => {
+    if (editingMeeting) {
+      const targetId = editingMeeting.id || editingMeeting._id;
+      const res = await meetingService.updateMeeting(targetId, meetingPayload);
+      const updated = res?.meeting || res?.data;
+      if (updated) {
+        const updatedId = String(updated.id || updated._id || "");
+        setMeetings((prev) =>
+          prev.map((m) => (String(m.id || m._id) === updatedId ? updated : m))
+        );
+      }
+      setEditingMeeting(null);
+      showToast.success("Meeting updated successfully!");
+      return;
+    }
+
     const res = await meetingService.createMeeting(meetingPayload);
     const created = res?.meeting || res?.data;
     if (created) {
@@ -371,6 +405,26 @@ export const TimelinePage = () => {
     }
     showToast.success("Google Meet link created and added to timeline!");
   };
+
+  const handleEditMeeting = useCallback((meeting) => {
+    setEditingMeeting(meeting);
+    setIsCreateMeetingOpen(true);
+  }, []);
+
+  const handleDeleteMeeting = useCallback(async (meeting) => {
+    const id = meeting?.id || meeting?._id;
+    if (!id) return;
+    if (!window.confirm(`Delete meeting "${meeting.title}"?`)) return;
+    try {
+      await meetingService.deleteMeeting(id);
+      setMeetings((prev) =>
+        prev.filter((m) => String(m.id || m._id) !== String(id))
+      );
+      showToast.success("Meeting deleted.");
+    } catch (err) {
+      showToast.error(err, "Failed to delete meeting.");
+    }
+  }, []);
 
   const handleTaskClick = useCallback((task) => {
     setSelectedTask(task);
@@ -386,12 +440,41 @@ export const TimelinePage = () => {
   const isLoading =
     ((projectsLoading || tasksLoading) && allTasks.length === 0) ||
     (!onlyMine && projectScopeLoading);
-  const currentError = projectsError || tasksError;
+  const currentError = projectsError || tasksError || (!onlyMine ? projectScopeError : "");
+
+  const handleRetrySchedule = useCallback(() => {
+    setProjectScopeError("");
+    setProjectScopeTasks(null);
+    setScheduleRetryTick((n) => n + 1);
+    fetchProjects?.().catch(() => {});
+    fetchTasks?.().catch(() => {});
+    meetingService
+      .getMeetings()
+      .then((res) => {
+        const list = res?.meetings || res?.data || [];
+        if (Array.isArray(list)) setMeetings(list);
+      })
+      .catch(() => {});
+  }, [fetchProjects, fetchTasks]);
 
   return (
     <div className="space-y-4 max-w-[1600px] mx-auto pb-6">
       {/* 1. Top Header Row */}
       <TimelineHeader />
+
+      {/* Error + Retry Banner (shows cleanly on timeout or load failure) */}
+      {currentError && (
+        <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+          <span className="truncate">{String(currentError)}</span>
+          <button
+            type="button"
+            onClick={handleRetrySchedule}
+            className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition-colors cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* 2. Dynamic 4-Column KPI Summary Row */}
       <TimelineSummaryCards tasks={filteredTasks} projects={projects} />
@@ -419,7 +502,14 @@ export const TimelinePage = () => {
         onPrev={handlePrev}
         onNext={handleNext}
         onToday={handleToday}
-        onOpenCreateMeeting={() => setIsCreateMeetingOpen(true)}
+        onOpenCreateMeeting={() => {
+          setEditingMeeting(null);
+          setIsCreateMeetingOpen(true);
+        }}
+        currentUserId={user?.id || user?._id || ""}
+        currentUserRole={user?.role || ""}
+        onEditMeeting={handleEditMeeting}
+        onDeleteMeeting={handleDeleteMeeting}
         userTimezone={userTimezone}
         hasActiveFilters={hasActiveFilters}
         onTaskClick={handleTaskClick}
@@ -479,11 +569,15 @@ export const TimelinePage = () => {
         subtitle="Schedule a project milestone with start and due dates for timeline visualization."
       />
 
-      {/* 6. Create Google Meet Link Modal */}
+      {/* 6. Create / Edit Google Meet Link Modal */}
       <CreateMeetingModal
         isOpen={isCreateMeetingOpen}
-        onClose={() => setIsCreateMeetingOpen(false)}
+        onClose={() => {
+          setIsCreateMeetingOpen(false);
+          setEditingMeeting(null);
+        }}
         onSubmit={handleCreateMeeting}
+        initialMeeting={editingMeeting}
         projects={projects}
         members={availableAssignees}
         defaultDate={anchorDate}
