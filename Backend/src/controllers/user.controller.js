@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
 import UserModel from "../models/user.model.js";
+import ChannelMemberModel from "../models/channelMember.model.js";
+import ChannelModel from "../models/channel.model.js";
 import { escapeRegex } from "../utils/regex.util.js";
 import { parsePagination } from "../utils/controller.util.js";
 import {
@@ -46,10 +48,14 @@ export const getUserProfile = async (req, res) => {
       });
     }
 
+    const isGoogleCalendarConnected = Boolean(rawUser.googleRefreshToken);
+    delete rawUser.googleRefreshToken;
+
     const user = {
       ...rawUser,
       id: rawUser.id || rawUser._id,
       status: rawUser.status || deriveStatus(rawUser),
+      isGoogleCalendarConnected,
     };
 
     res.status(200).json({
@@ -496,8 +502,66 @@ export const getPersonalDashboardSummaryController = async (req, res) => {
  */
 export const searchPersonalWorkspaceController = async (req, res) => {
   try {
-    const { q = "", scope = "personal" } = req.query || {};
-    const safeQuery = typeof q === "string" ? q : "";
+    const { q = "", scope = "personal", channelId } = req.query || {};
+    const safeQuery = typeof q === "string" ? q.trim() : "";
+
+    // Channel member candidate search (returns max 10 safe fields, excludes existing channel members)
+    if (channelId || scope === "channel") {
+      const excludedIds = [new mongoose.Types.ObjectId(req.user._id)];
+      if (channelId && mongoose.Types.ObjectId.isValid(String(channelId))) {
+        const [members, channel] = await Promise.all([
+          ChannelMemberModel.find({ channelId }).select("userId").lean(),
+          ChannelModel.findById(channelId).select("members").lean(),
+        ]);
+        members.forEach((m) => {
+          if (m?.userId) excludedIds.push(m.userId);
+        });
+        if (Array.isArray(channel?.members)) {
+          channel.members.forEach((mid) => {
+            if (mid) excludedIds.push(mid);
+          });
+        }
+      }
+
+      const filter = {
+        _id: { $nin: excludedIds },
+        isActive: { $ne: false },
+      };
+
+      // Scope to same organization/approval status if present
+      if (req.user.organizationId) {
+        filter.organizationId = req.user.organizationId;
+      }
+
+      if (safeQuery) {
+        const escaped = escapeRegex(safeQuery);
+        const prefixRegex = new RegExp(`^${escaped}`, "i");
+        const containsRegex = new RegExp(escaped, "i");
+        filter.$or = [
+          { name: prefixRegex },
+          { name: containsRegex },
+          { email: prefixRegex },
+          { email: containsRegex },
+        ];
+      }
+
+      const users = await UserModel.find(filter)
+        .select("name email avatar")
+        .sort({ name: 1 })
+        .limit(10)
+        .lean();
+
+      return res.status(200).json({
+        success: true,
+        users: users.map((u) => ({
+          id: String(u._id),
+          name: u.name || "",
+          email: u.email || "",
+          avatar: u.avatar || "",
+        })),
+      });
+    }
+
     const normalizedScope = typeof scope === "string" ? scope : "personal";
     const safeScope =
       req.user.role === "admin" && normalizedScope === "admin"

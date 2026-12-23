@@ -29,7 +29,15 @@ export const SOCKET_EVENTS = Object.freeze({
 
   // Meetings
   MEETING_CREATED: "meeting:created",
+  MEETING_UPDATED: "meeting:updated",
   MEETING_DELETED: "meeting:deleted",
+
+  // Direct Calls (1:1 Google Meet)
+  CALL_INCOMING: "incoming-call",
+  CALL_ACCEPT: "call:accept",
+  CALL_DECLINE: "call:decline",
+  CALL_CANCEL: "call:cancel",
+  CALL_MISSED: "call:missed",
 
   // Projects
   PROJECT_CREATED: "project:created",
@@ -56,6 +64,17 @@ export const SOCKET_EVENTS = Object.freeze({
   MESSAGE_READ: "message:read",
   TYPING_START: "typing:start",
   TYPING_STOP: "typing:stop",
+
+  CHANNEL_JOIN: "channel:join",
+  CHANNEL_LEAVE: "channel:leave",
+  CHANNEL_UPDATED: "channel:updated",
+  CHANNEL_DELETED: "channel:deleted",
+  CHANNEL_SETTINGS_CHANGED: "channel:settings-changed",
+  CHANNEL_MEMBER_ADDED: "member:added",
+  CHANNEL_MEMBER_REMOVED: "member:removed",
+  CHANNEL_MEMBER_ROLE_CHANGED: "member:role-changed",
+  CHANNEL_JOIN_REQUEST: "channel:join-request",
+  CHANNEL_MESSAGE_SEND: "channel:message:send",
 });
 
 export default SOCKET_EVENTS;

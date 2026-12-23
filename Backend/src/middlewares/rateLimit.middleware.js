@@ -105,10 +105,18 @@ export const uploadRateLimiter = createRateLimiter({
     "Too many upload requests from this IP. Please try again after 15 minutes.",
 });
 
+// Channel message sending limiter: 40 messages per minute per IP/user
+export const channelMessageRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 40,
+  message: "You are sending messages too fast. Please slow down.",
+});
+
 export default {
   createRateLimiter,
   authRateLimiter,
   passwordResetRateLimiter,
   refreshRateLimiter,
   uploadRateLimiter,
+  channelMessageRateLimiter,
 };

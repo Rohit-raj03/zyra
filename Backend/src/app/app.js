@@ -13,6 +13,9 @@ import imagekitRoutes from "../routes/imagekit.routes.js";
 import invitationRoutes from "../routes/invitation.routes.js";
 import fileRoutes from "../routes/file.routes.js";
 import messageRoutes from "../routes/message.routes.js";
+import channelRoutes from "../routes/channel.routes.js";
+import meetingRoutes from "../routes/meeting.routes.js";
+import integrationRoutes from "../routes/integration.routes.js";
 import { helmet } from "../middlewares/helmet.middleware.js";
 import {
   notFoundHandler,
@@ -72,6 +75,9 @@ app.use("/api/imagekit", imagekitRoutes);
 app.use("/api/invitations", invitationRoutes);
 app.use("/api/files", fileRoutes);
 app.use("/api/messages", messageRoutes);
+app.use("/api/channels", channelRoutes);
+app.use("/api/meetings", meetingRoutes);
+app.use("/api/integrations", integrationRoutes);
 
 // 4. Test & Health Check Routes
 app.get("/", (req, res) => {

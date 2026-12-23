@@ -6,6 +6,8 @@ import { createSocketRateLimiter } from "./socket.rateLimit.js";
 import { registerSocketHandlers } from "./socket.handlers.js";
 import { ROOMS, SOCKET_EVENTS } from "./socket.events.js";
 import MessageModel from "../models/message.model.js";
+import ChannelMemberModel from "../models/channelMember.model.js";
+import ChannelModel from "../models/channel.model.js";
 
 let ioInstance = null;
 const presenceManager = createPresenceManager();
@@ -40,6 +42,23 @@ export const initSocketServer = (httpServer, options = {}) => {
   io.on(SOCKET_EVENTS.CONNECTION, async (socket) => {
     const userId = socket.userId;
     await socket.join(ROOMS.user(userId));
+
+    // Join a room for every channel this user belongs to (both ChannelMember and legacy Channel.members)
+    try {
+      const [memberRows, legacyChannels] = await Promise.all([
+        ChannelMemberModel.find({ userId }).select("channelId").lean(),
+        ChannelModel.find({ members: userId }).select("_id").lean(),
+      ]);
+      const channelIds = new Set([
+        ...memberRows.map((m) => String(m.channelId)),
+        ...legacyChannels.map((c) => String(c._id)),
+      ]);
+      for (const cid of channelIds) {
+        await socket.join(ROOMS.channel(cid));
+      }
+    } catch {
+      // Non-blocking room hydration
+    }
 
     const presenceState = presenceManager.addConnection(userId, socket.id);
 
@@ -149,6 +168,24 @@ export const emitToTask = (taskId, event, payload) => {
   return true;
 };
 
+export const emitToChannel = (channelId, event, payload) => {
+  if (!ioInstance || !channelId) return false;
+  ioInstance.to(ROOMS.channel(channelId)).emit(event, payload);
+  return true;
+};
+
+export const joinUserToChannelRoom = async (userId, channelId) => {
+  if (!ioInstance || !userId || !channelId) return false;
+  ioInstance.in(ROOMS.user(userId)).socketsJoin(ROOMS.channel(channelId));
+  return true;
+};
+
+export const removeUserFromChannelRoom = async (userId, channelId) => {
+  if (!ioInstance || !userId || !channelId) return false;
+  ioInstance.in(ROOMS.user(userId)).socketsLeave(ROOMS.channel(channelId));
+  return true;
+};
+
 export default {
   initSocketServer,
   getIO,
@@ -158,4 +195,7 @@ export default {
   emitToUsers,
   emitToProject,
   emitToTask,
+  emitToChannel,
+  joinUserToChannelRoom,
+  removeUserFromChannelRoom,
 };

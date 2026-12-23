@@ -7,11 +7,15 @@ import {
   SlidersHorizontal,
   Plus,
   X,
+  Lock,
 } from "lucide-react";
 import { Avatar } from "../../../shared/components/ui/Avatar.jsx";
 import { PresenceIndicator } from "../../../shared/components/ui/PresenceIndicator.jsx";
 import { useTeam } from "../../team/hooks/useTeam.js";
+import { useAuth } from "../../auth/hooks/useAuth.js";
 import { messageService } from "../services/message.service.js";
+import { channelService } from "../../channels/services/channel.service.js";
+import { isSystemAdmin } from "../../channels/utils/channelPermission.js";
 import { showToast } from "../../../shared/utils/toast.js";
 import {
   usePresence,
@@ -55,6 +59,9 @@ const formatSidebarTime = (iso) => {
  * Responsibility: Displays persisted server channels at the top and live team members sorted by recent messages.
  */
 export const ChatSidebar = ({ activeChat, onSelectChat }) => {
+  const { user: currentUser } = useAuth();
+  const currentUserId = String(currentUser?._id || currentUser?.id || "");
+  const isSysAdmin = isSystemAdmin(currentUser);
   const [search, setSearch] = useState("");
   const [onlineOnly, setOnlineOnly] = useState(false);
   const [channels, setChannels] = useState([]);
@@ -103,34 +110,84 @@ export const ChatSidebar = ({ activeChat, onSelectChat }) => {
 
   useEffect(() => {
     let mounted = true;
-    messageService
-      .getChannels()
+    channelService
+      .listChannels()
       .then((res) => {
         if (!mounted) return;
         const list = Array.isArray(res?.channels) ? res.channels : [];
         setChannels(list);
       })
-      .catch(() => {});
+      .catch(() => {
+        messageService
+          .getChannels()
+          .then((res) => {
+            if (!mounted) return;
+            const list = Array.isArray(res?.channels) ? res.channels : [];
+            setChannels(list);
+          })
+          .catch(() => {});
+      });
     return () => {
       mounted = false;
     };
   }, []);
 
   useEffect(() => {
-    const unsub = onSocketEvent("channel:updated", ({ channel }) => {
-      if (!channel?.id) return;
-      setChannels((prev) => {
-        const exists = prev.some((c) => String(c.id || c._id) === String(channel.id));
-        if (exists) {
-          return prev.map((c) =>
-            String(c.id || c._id) === String(channel.id) ? channel : c,
-          );
-        }
-        return [...prev, channel];
+    const sortChannels = (list) =>
+      [...list].sort((a, b) => {
+        const aMem = Boolean(a.isMember);
+        const bMem = Boolean(b.isMember);
+        if (aMem !== bMem) return aMem ? -1 : 1;
+        return new Date(b.lastMessageAt || 0) - new Date(a.lastMessageAt || 0);
       });
-    });
-    return () => unsub();
-  }, []);
+
+    const unsubs = [
+      onSocketEvent(SOCKET_EVENTS.CHANNEL_UPDATED, ({ channel }) => {
+        if (!channel?.id) return;
+        setChannels((prev) => {
+          const exists = prev.some((c) => String(c.id || c._id) === String(channel.id));
+          if (exists) {
+            return sortChannels(
+              prev.map((c) =>
+                String(c.id || c._id) === String(channel.id) ? { ...c, ...channel } : c,
+              ),
+            );
+          }
+          return sortChannels([...prev, channel]);
+        });
+      }),
+      onSocketEvent(SOCKET_EVENTS.CHANNEL_DELETED, ({ channelId }) => {
+        setChannels((prev) =>
+          prev.filter((c) => String(c.id || c._id) !== String(channelId)),
+        );
+      }),
+      onSocketEvent(SOCKET_EVENTS.CHANNEL_MEMBER_ADDED, ({ channelId, userId }) => {
+        if (String(userId) !== currentUserId) return;
+        setChannels((prev) =>
+          sortChannels(
+            prev.map((c) =>
+              String(c.id || c._id) === String(channelId)
+                ? { ...c, isMember: true, myRole: c.myRole || "member", hasPendingRequest: false }
+                : c,
+            ),
+          ),
+        );
+      }),
+      onSocketEvent(SOCKET_EVENTS.CHANNEL_MEMBER_REMOVED, ({ channelId, userId }) => {
+        if (String(userId) !== currentUserId) return;
+        setChannels((prev) =>
+          sortChannels(
+            prev.map((c) =>
+              String(c.id || c._id) === String(channelId)
+                ? { ...c, isMember: false, myRole: null }
+                : c,
+            ),
+          ),
+        );
+      }),
+    ];
+    return () => unsubs.forEach((fn) => fn?.());
+  }, [currentUserId]);
 
   const handleCreateChannel = async (e) => {
     e.preventDefault();
@@ -204,7 +261,7 @@ export const ChatSidebar = ({ activeChat, onSelectChat }) => {
     const chId = String(channel.id || channel._id);
     setActiveChannelId(chId);
     markChannelReadLocal(chId);
-    onSelectChat({ type: "channel", ...channel });
+    onSelectChat({ ...channel, channelType: channel.type || "group", type: "channel" });
   };
 
   const handleSelectMember = (member) => {
@@ -324,29 +381,57 @@ export const ChatSidebar = ({ activeChat, onSelectChat }) => {
             {filteredChannels.map((c) => {
               const Icon = getChannelIcon(c.name);
               const isSelected = activeChat?.id === c.id;
-              const chUnread = channelSummaries[String(c.id)]?.unreadCount || 0;
+              const isLocked = c.isMember === false && !isSysAdmin;
+              const showAdminBadge = c.isMember === false && isSysAdmin;
+              const chUnread = !isLocked ? channelSummaries[String(c.id)]?.unreadCount || 0 : 0;
               return (
                 <button
                   key={c.id}
-                  onClick={() => handleSelectChannel(c)}
-                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                    isSelected
-                      ? "bg-primary-light text-primary-hover border border-primary-subtle"
-                      : "text-slate-700 hover:bg-slate-50 border border-transparent"
+                  type="button"
+                  disabled={isLocked}
+                  onClick={() => {
+                    if (isLocked) return;
+                    handleSelectChannel(c);
+                  }}
+                  title={isLocked ? "You are not a member of this channel" : undefined}
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                    isLocked
+                      ? "text-slate-400 opacity-65 cursor-not-allowed border border-transparent"
+                      : isSelected
+                      ? "bg-primary-light text-primary-hover border border-primary-subtle cursor-pointer"
+                      : "text-slate-700 hover:bg-slate-50 border border-transparent cursor-pointer"
                   }`}
                 >
                   <div className="flex items-center gap-2.5 truncate">
                     <Icon
                       size={15}
-                      className={isSelected ? "text-primary" : "text-slate-400"}
+                      className={
+                        isSelected
+                          ? "text-primary"
+                          : isLocked
+                          ? "text-slate-300"
+                          : "text-slate-400"
+                      }
                     />
-                    <span className="truncate">{c.name}</span>
+                    <span className={`truncate ${isLocked ? "text-slate-500" : ""}`}>
+                      {c.name}
+                    </span>
                   </div>
-                  {chUnread > 0 && (
+                  {isLocked ? (
+                    <Lock
+                      size={13}
+                      className="text-slate-400 shrink-0"
+                      title="You are not a member of this channel"
+                    />
+                  ) : showAdminBadge ? (
+                    <span className="px-1.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 text-[9px] font-bold shrink-0">
+                      Admin
+                    </span>
+                  ) : chUnread > 0 ? (
                     <span className="min-w-4.5 h-4.5 px-1.5 rounded-full bg-primary text-white text-[10px] font-bold inline-flex items-center justify-center shrink-0">
                       {chUnread}
                     </span>
-                  )}
+                  ) : null}
                 </button>
               );
             })}

@@ -1,7 +1,17 @@
 import mongoose from "mongoose";
 import ProjectModel from "../models/project.model.js";
 import TaskModel from "../models/task.model.js";
+import ChannelModel from "../models/channel.model.js";
+import ChannelMemberModel from "../models/channelMember.model.js";
+import MessageModel from "../models/message.model.js";
 import { ROOMS, SOCKET_EVENTS } from "./socket.events.js";
+import { resolveCallAction } from "../services/directCall.service.js";
+import {
+  CHANNEL_ACTIONS,
+  canPerform,
+  logSystemAdminChannelAction,
+  sanitizeMessageText,
+} from "../utils/channelPermission.util.js";
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(String(id || ""));
 
@@ -185,7 +195,133 @@ export const registerSocketHandlers = ({
     return reply({ ok: true });
   });
 
-  const handleTyping = (event) => (payload = {}) => {
+  socket.on(SOCKET_EVENTS.CHANNEL_JOIN, async (payload = {}, ack) => {
+    const reply = typeof ack === "function" ? ack : () => {};
+    if (!rateLimiter.allow(socket.id, SOCKET_EVENTS.CHANNEL_JOIN)) {
+      return reply({ ok: false, error: "Rate limit exceeded" });
+    }
+    const channelId = typeof payload === "string" ? payload : payload?.channelId;
+    if (!isValidObjectId(channelId)) {
+      return reply({ ok: false, error: "Invalid channel ID" });
+    }
+    try {
+      const [channel, membership] = await Promise.all([
+        ChannelModel.findById(channelId).lean(),
+        ChannelMemberModel.findOne({ channelId, userId }).lean(),
+      ]);
+      if (!channel) {
+        return reply({ ok: false, code: "NOT_FOUND", error: "Channel not found" });
+      }
+      if (!canPerform(socket.user, membership, CHANNEL_ACTIONS.READ_MESSAGES, channel)) {
+        return reply({
+          ok: false,
+          code: "NOT_A_MEMBER",
+          error: "You must be a member of this channel",
+        });
+      }
+      const room = ROOMS.channel(channelId);
+      await socket.join(room);
+      return reply({ ok: true, room });
+    } catch {
+      return reply({ ok: false, error: "Failed to join channel room" });
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.CHANNEL_LEAVE, async (payload = {}, ack) => {
+    const reply = typeof ack === "function" ? ack : () => {};
+    const channelId = typeof payload === "string" ? payload : payload?.channelId;
+    if (!channelId) return reply({ ok: false, error: "Channel ID required" });
+    await socket.leave(ROOMS.channel(channelId));
+    return reply({ ok: true });
+  });
+
+  socket.on(SOCKET_EVENTS.CHANNEL_MESSAGE_SEND, async (payload = {}, ack) => {
+    const reply = typeof ack === "function" ? ack : () => {};
+    if (!rateLimiter.allow(socket.id, SOCKET_EVENTS.CHANNEL_MESSAGE_SEND)) {
+      return reply({ ok: false, code: "RATE_LIMIT", error: "Sending too fast" });
+    }
+    const { channelId, text: rawText, replyTo, clientTempId } = payload || {};
+    if (!isValidObjectId(channelId)) {
+      return reply({ ok: false, code: "INVALID_ID", error: "Invalid channel ID" });
+    }
+    try {
+      const [channel, membership] = await Promise.all([
+        ChannelModel.findById(channelId).lean(),
+        ChannelMemberModel.findOne({ channelId, userId }).lean(),
+      ]);
+      if (!channel) {
+        return reply({ ok: false, code: "NOT_FOUND", error: "Channel not found" });
+      }
+      if (!canPerform(socket.user, membership, CHANNEL_ACTIONS.SEND_MESSAGE, channel)) {
+        return reply({
+          ok: false,
+          code: membership ? "CHANNEL_ADMIN_ONLY" : "NOT_A_MEMBER",
+          error: membership
+            ? "Only admins can send messages in this channel"
+            : "You must be a member of this channel to send messages",
+        });
+      }
+      const text = sanitizeMessageText(rawText || "", 4000);
+      if (!text) {
+        return reply({ ok: false, code: "VALIDATION_ERROR", error: "Message text cannot be empty" });
+      }
+      const msg = await MessageModel.create({
+        threadType: "channel",
+        channel: channelId,
+        sender: userId,
+        type: "text",
+        text,
+        replyTo: isValidObjectId(replyTo) ? replyTo : null,
+      });
+      await ChannelModel.findByIdAndUpdate(channelId, {
+        $set: { lastMessageAt: msg.createdAt },
+      });
+      if (membership) {
+        await ChannelMemberModel.updateOne(
+          { channelId, userId },
+          { $set: { lastReadAt: msg.createdAt } }
+        );
+      }
+      await logSystemAdminChannelAction(socket.user, membership, channelId, "SEND_MESSAGE_SOCKET", {
+        messageId: String(msg._id),
+      });
+      const populated = await MessageModel.findById(msg._id)
+        .populate("sender", "name email avatar username")
+        .lean();
+      const dto = {
+        id: String(populated._id),
+        channelId: String(channelId),
+        threadType: "channel",
+        type: populated.type || "text",
+        text: populated.text,
+        sender: populated.sender
+          ? {
+              id: String(populated.sender._id),
+              name: populated.sender.name || "",
+              email: populated.sender.email || "",
+              avatar: populated.sender.avatar || "",
+              username: populated.sender.username || "",
+            }
+          : { id: String(userId) },
+        replyTo: populated.replyTo ? String(populated.replyTo) : null,
+        createdAt: populated.createdAt,
+        editedAt: null,
+        isEdited: false,
+        deletedAt: null,
+        isDeleted: false,
+      };
+      io.to(ROOMS.channel(channelId)).emit(SOCKET_EVENTS.MESSAGE_NEW, {
+        channelId: String(channelId),
+        message: dto,
+        clientTempId: clientTempId || null,
+      });
+      return reply({ ok: true, message: dto });
+    } catch {
+      return reply({ ok: false, error: "Failed to send message" });
+    }
+  });
+
+  const handleTyping = (event) => async (payload = {}) => {
     if (!rateLimiter.allow(socket.id, "typing")) return;
     const { projectId, taskId, channelId, receiverId } = payload || {};
     const typingPayload = {
@@ -197,7 +333,16 @@ export const registerSocketHandlers = ({
       timestamp: new Date().toISOString(),
     };
 
-    if (receiverId && isValidObjectId(receiverId)) {
+    if (channelId && isValidObjectId(channelId)) {
+      const [channel, membership] = await Promise.all([
+        ChannelModel.findById(channelId).select("settings").lean(),
+        ChannelMemberModel.findOne({ channelId, userId }).select("role").lean(),
+      ]);
+      if (!channel || !canPerform(socket.user, membership, CHANNEL_ACTIONS.SEND_MESSAGE, channel)) {
+        return;
+      }
+      socket.to(ROOMS.channel(channelId)).emit(event, typingPayload);
+    } else if (receiverId && isValidObjectId(receiverId)) {
       socket.to(ROOMS.user(receiverId)).emit(event, typingPayload);
     } else if (taskId && isValidObjectId(taskId)) {
       socket.to(ROOMS.task(taskId)).emit(event, typingPayload);
@@ -240,6 +385,24 @@ export const registerSocketHandlers = ({
       ack({ ok: true, ...next });
     }
   });
+
+  // Direct 1:1 Call Signaling
+  const handleCallSignal = (action) => (payload = {}, ack) => {
+    const reply = typeof ack === "function" ? ack : () => {};
+    if (!rateLimiter.allow(socket.id, `call:${action}`)) {
+      return reply({ ok: false, error: "Rate limit exceeded" });
+    }
+    const callId = payload?.callId;
+    if (!callId || typeof callId !== "string") {
+      return reply({ ok: false, error: "callId is required" });
+    }
+    const result = resolveCallAction({ callId, actorUserId: userId, action, io });
+    return reply(result);
+  };
+
+  socket.on(SOCKET_EVENTS.CALL_ACCEPT, handleCallSignal("accept"));
+  socket.on(SOCKET_EVENTS.CALL_DECLINE, handleCallSignal("decline"));
+  socket.on(SOCKET_EVENTS.CALL_CANCEL, handleCallSignal("cancel"));
 };
 
 export default registerSocketHandlers;
