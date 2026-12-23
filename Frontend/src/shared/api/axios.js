@@ -8,7 +8,7 @@ import {
   emitSessionReset,
 } from "./sessionEvents.js";
 
-const REQUEST_TIMEOUT_MS = 15000;
+const REQUEST_TIMEOUT_MS = 30000;
 
 const AUTH_NO_REFRESH_ENDPOINTS = [
   "/auth/login",

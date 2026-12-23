@@ -20,6 +20,7 @@ export const parseOrigins = (raw) =>
  */
 export const getConfiguredOrigins = () => {
   const origins = [
+    ...parseOrigins(config?.FRONTEND_URL),
     ...parseOrigins(config?.CLIENT_URL),
     ...parseOrigins(config?.CORS_ORIGINS),
     ...(!isProductionEnv() ? parseOrigins(config?.LOCAL_CLIENT_URL) : []),
@@ -32,7 +33,13 @@ export const getConfiguredOrigins = () => {
  * Resolve the public host of the current request, accounting for Render/Vercel proxies.
  */
 export const getRequestHost = (req) => {
-  const rawHost = req?.headers?.["x-forwarded-host"] || req?.headers?.host || "";
+  if (!req) return "";
+  // In production, prefer Express-normalized hostname (respects trust proxy=1)
+  // over raw X-Forwarded-Host header spoofing.
+  if (isProductionEnv() && req.hostname) {
+    return String(req.hostname).trim().toLowerCase();
+  }
+  const rawHost = req?.headers?.host || req?.headers?.["x-forwarded-host"] || "";
   return String(rawHost).split(",")[0].trim().toLowerCase();
 };
 

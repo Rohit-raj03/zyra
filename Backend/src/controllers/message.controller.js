@@ -5,7 +5,7 @@ import UserModel from "../models/user.model.js";
 import NotificationModel from "../models/notification.model.js";
 import { createAndEmitNotification } from "../services/notification.service.js";
 import { SOCKET_EVENTS } from "../socket/socket.events.js";
-import { emitToUser, getIO, getPresenceManager } from "../socket/socket.service.js";
+import { emitToUser, emitToChannel, getIO, getPresenceManager } from "../socket/socket.service.js";
 
 const DEFAULT_CHANNELS = [
   { name: "general", description: "Company-wide discussions and updates" },
@@ -783,7 +783,7 @@ export const getConversationSummaries = async (req, res) => {
 
 const canManageChannel = (channel, user) => {
   if (!channel || !user) return false;
-  if (user.role === "Admin") return true;
+  if (String(user.role || "").toLowerCase() === "admin") return true;
   const uid = String(user._id);
   if (channel.createdBy && String(channel.createdBy) === uid) return true;
   if (Array.isArray(channel.admins) && channel.admins.some((a) => String(a) === uid)) {
@@ -861,7 +861,7 @@ export const createChannel = async (req, res) => {
       .lean();
 
     const channel = formatChannelDoc(populated);
-    getIO()?.emit("channel:updated", { eventType: "created", channel });
+    emitToChannel(channel._id, "channel:updated", { eventType: "created", channel });
 
     return res.status(201).json({
       success: true,
@@ -930,7 +930,7 @@ export const updateChannel = async (req, res) => {
       .populate("members", CHANNEL_MEMBER_SELECT)
       .lean();
     const formatted = formatChannelDoc(populated);
-    getIO()?.emit("channel:updated", { eventType: "updated", channel: formatted });
+    emitToChannel(formatted.id || formatted._id, "channel:updated", { eventType: "updated", channel: formatted });
 
     return res.status(200).json({ success: true, channel: formatted });
   } catch (error) {
@@ -997,7 +997,7 @@ export const addChannelMember = async (req, res) => {
       .lean();
 
     const formatted = formatChannelDoc(updated);
-    getIO()?.emit("channel:updated", { eventType: "member_added", channel: formatted });
+    emitToChannel(formatted.id || formatted._id, "channel:updated", { eventType: "member_added", channel: formatted });
 
     return res.status(200).json({ success: true, channel: formatted });
   } catch (error) {
@@ -1048,7 +1048,7 @@ export const removeChannelMember = async (req, res) => {
       .lean();
 
     const formatted = formatChannelDoc(updated);
-    getIO()?.emit("channel:updated", { eventType: "member_removed", channel: formatted });
+    emitToChannel(formatted.id || formatted._id, "channel:updated", { eventType: "member_removed", channel: formatted });
 
     return res.status(200).json({ success: true, channel: formatted });
   } catch (error) {
@@ -1095,7 +1095,7 @@ export const updateChannelMemberRole = async (req, res) => {
       .lean();
 
     const formatted = formatChannelDoc(updated);
-    getIO()?.emit("channel:updated", { eventType: "role_updated", channel: formatted });
+    emitToChannel(formatted.id || formatted._id, "channel:updated", { eventType: "role_updated", channel: formatted });
 
     return res.status(200).json({ success: true, channel: formatted });
   } catch (error) {

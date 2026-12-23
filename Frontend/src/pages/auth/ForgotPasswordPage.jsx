@@ -34,7 +34,7 @@ export const ForgotPasswordPage = () => {
               href={`mailto:${BRAND.SUPPORT_EMAIL}`}
               className="font-semibold text-primary hover:text-primary-hover hover:underline transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
             >
-              Contact Support
+              Contact {BRAND.COMPANY_NAME} Support
             </a>
           </div>
         </div>

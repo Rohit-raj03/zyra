@@ -8,7 +8,7 @@ export const sanitizeLogMessage = (message, { maskEmails = false } = {}) => {
   );
 
   // Mask Resend API keys (re_...)
-  sanitized = sanitized.replace(/re_[A-Za-z0-9_-]{8,}/g, "re_***");
+  sanitized = sanitized.replace(/\bre_[A-Za-z0-9_-]{8,}\b/g, "re_***");
 
   // Mask Bearer / Basic tokens
   sanitized = sanitized.replace(/(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 ***");

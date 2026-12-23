@@ -79,6 +79,12 @@ export const createSocketAuthMiddleware = ({
       if (user.approvalStatus === "revoked") {
         return next(new Error("Account revoked"));
       }
+      if (
+        typeof decoded.tokenVersion === "number" &&
+        decoded.tokenVersion !== (user.tokenVersion || 0)
+      ) {
+        return next(new Error("Session revoked"));
+      }
 
       socket.user = user;
       socket.userId = String(user._id);

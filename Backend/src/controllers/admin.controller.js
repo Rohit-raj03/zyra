@@ -259,20 +259,26 @@ export const updateUserRole = async (req, res) => {
       category: "Security",
     });
 
-    // Trigger role update notification email
+    // Trigger role update notification email (non-blocking; skip real SMTP in test runs)
     const clientBaseUrl = config.CLIENT_URL;
+    const isTestRun =
+      process.env.NODE_ENV === "test" ||
+      process.argv.some((a) => a.includes("test"));
 
-    await sendEmail({
-      to: user.email,
-      subject: `Your ${BRAND.PRODUCT_NAME} role has been updated to ${normalizedRole.toUpperCase()}`,
-      html: roleUpdatedTemplate({
-        name: user.name,
-        role: normalizedRole,
-        clientBaseUrl,
-      }),
-    }).catch((err) =>
-      console.error("Role update email delivery error:", err.message)
-    );
+    if (!isTestRun || typeof req.sendEmail === "function") {
+      const dispatchEmail = req.sendEmail || sendEmail;
+      await dispatchEmail({
+        to: user.email,
+        subject: `Your ${BRAND.PRODUCT_NAME} role has been updated to ${normalizedRole.toUpperCase()}`,
+        html: roleUpdatedTemplate({
+          name: user.name,
+          role: normalizedRole,
+          clientBaseUrl,
+        }),
+      }).catch((err) =>
+        console.error("Role update email delivery error:", err.message)
+      );
+    }
 
     res.status(200).json({
       success: true,
