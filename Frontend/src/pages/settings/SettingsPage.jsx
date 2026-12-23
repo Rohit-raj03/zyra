@@ -1,13 +1,16 @@
-import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { PageHeader } from "../../shared/components/layout/PageHeader.jsx";
 import { Card } from "../../shared/components/ui/Card.jsx";
 import { Button } from "../../shared/components/ui/Button.jsx";
 import { Avatar } from "../../shared/components/ui/Avatar.jsx";
+import { IntegrationCard } from "../../features/settings/components/IntegrationCard.jsx";
+import { integrationService } from "../../features/settings/services/integration.service.js";
 
 import { ROUTES } from "../../shared/constants/routes.js";
 import { useAuth } from "../../features/auth/hooks/useAuth.js";
+import { authService } from "../../features/auth/services/auth.service.js";
 import { updateUserProfile } from "../../features/auth/store/authSlice.js";
 import { apiClient } from "../../shared/api/apiClient.js";
 import { showToast } from "../../shared/utils/toast.js";
@@ -16,13 +19,9 @@ import {
   User,
   Shield,
   Bell,
-
+  Plug,
   ChevronRight,
-
   CheckCircle2,
-
-
-
 } from "lucide-react";
 
 const DEFAULT_NOTIFICATIONS = {
@@ -40,6 +39,8 @@ const DEFAULT_NOTIFICATIONS = {
 export const SettingsPage = () => {
   const { user } = useAuth();
   const dispatch = useDispatch();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const [notifications, setNotifications] = useState(() => ({
     ...DEFAULT_NOTIFICATIONS,
@@ -49,6 +50,156 @@ export const SettingsPage = () => {
   const [savedNotice, setSavedNotice] = useState(false);
   // Local-only display preference: instant apply, never part of the server payload.
   const [weatherSkyBg, setWeatherSkyBg] = useWeatherSkyBg();
+
+  const [integrationsLoading, setIntegrationsLoading] = useState(false);
+  const [activeIntegrationAction, setActiveIntegrationAction] = useState(null);
+  const [integrationErrors, setIntegrationErrors] = useState({});
+
+  const refreshUserData = useCallback(async () => {
+    setIntegrationsLoading(true);
+    try {
+      const res = await authService.getCurrentUser();
+      const freshUser = res?.user || res?.data?.user;
+      if (freshUser) {
+        dispatch(updateUserProfile(freshUser));
+      }
+    } catch {
+      // Keep existing Redux user state on transient failure
+    } finally {
+      setIntegrationsLoading(false);
+    }
+  }, [dispatch]);
+
+  useEffect(() => {
+    refreshUserData();
+  }, [refreshUserData]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const calendarStatus = params.get("calendar");
+    const provider = params.get("integration");
+    const status = params.get("status");
+    const errorMsg = params.get("error") || params.get("reason");
+
+    const isSuccess =
+      calendarStatus === "connected" ||
+      (provider === "google-calendar" && status === "success");
+    const isError =
+      calendarStatus === "error" ||
+      (provider === "google-calendar" && status === "error");
+
+    if (isSuccess || isError) {
+      if (isSuccess) {
+        showToast.success("Google Calendar connected successfully.");
+        setIntegrationErrors((prev) => ({ ...prev, googleCalendar: "" }));
+      } else {
+        const msg = errorMsg
+          ? decodeURIComponent(errorMsg)
+          : "Failed to connect Google Calendar. Please try again.";
+        showToast.error(msg);
+        setIntegrationErrors((prev) => ({ ...prev, googleCalendar: msg }));
+      }
+      refreshUserData();
+      params.delete("calendar");
+      params.delete("integration");
+      params.delete("status");
+      params.delete("error");
+      params.delete("reason");
+      const nextSearch = params.toString();
+      navigate(
+        {
+          pathname: location.pathname,
+          search: nextSearch ? `?${nextSearch}` : "",
+          hash: location.hash || "#integrations",
+        },
+        { replace: true }
+      );
+    }
+  }, [location.pathname, location.search, location.hash, navigate, refreshUserData]);
+
+  useEffect(() => {
+    if (location.hash === "#integrations") {
+      const el = document.getElementById("integrations");
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+  }, [location.hash]);
+
+  const handleConnectGoogleCalendar = useCallback(() => {
+    setIntegrationErrors((prev) => ({ ...prev, googleCalendar: "" }));
+    setActiveIntegrationAction("googleCalendar");
+    window.location.href = integrationService.getGoogleCalendarConnectUrl();
+  }, []);
+
+  const handleDisconnectGoogleCalendar = useCallback(async () => {
+    setIntegrationErrors((prev) => ({ ...prev, googleCalendar: "" }));
+    setActiveIntegrationAction("googleCalendar");
+    try {
+      await integrationService.disconnectGoogleCalendar();
+      await refreshUserData();
+      showToast.success("Google Calendar disconnected.");
+    } catch (err) {
+      const msg = err?.message || "Failed to disconnect Google Calendar.";
+      setIntegrationErrors((prev) => ({ ...prev, googleCalendar: msg }));
+      showToast.error(err, "Failed to disconnect Google Calendar.");
+    } finally {
+      setActiveIntegrationAction(null);
+    }
+  }, [refreshUserData]);
+
+  const isGoogleCalendarConnected = Boolean(user?.isGoogleCalendarConnected);
+
+  const integrations = useMemo(
+    () => [
+      {
+        id: "googleCalendar",
+        name: "Google Calendar",
+        icon: (
+          <img
+            src="/Google_Meet_icon.svg"
+            alt="Google Calendar"
+            className="w-6 h-6 object-contain"
+          />
+        ),
+        description:
+          "Connect your Google Calendar to automatically create Google Meet links and sync scheduled meetings.",
+        connected: isGoogleCalendarConnected,
+        onConnect: handleConnectGoogleCalendar,
+        onDisconnect: handleDisconnectGoogleCalendar,
+        loading:
+          integrationsLoading || activeIntegrationAction === "googleCalendar",
+        error: integrationErrors.googleCalendar || "",
+      },
+      {
+        id: "github",
+        name: "GitHub",
+        icon: (
+          <svg
+            viewBox="0 0 24 24"
+            className="w-5 h-5 text-slate-800"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+          </svg>
+        ),
+        description:
+          "Link repositories, pull requests, and commits directly to your ZYRA projects and tasks.",
+        connected: false,
+        comingSoon: true,
+        disabled: true,
+      },
+    ],
+    [
+      isGoogleCalendarConnected,
+      integrationsLoading,
+      activeIntegrationAction,
+      integrationErrors.googleCalendar,
+      handleConnectGoogleCalendar,
+      handleDisconnectGoogleCalendar,
+    ]
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -209,7 +360,44 @@ export const SettingsPage = () => {
         </Link>
       </div>
 
-      {/* 4. Notification Preferences Form */}
+      {/* 4. Integrations Section */}
+      <section id="integrations" className="scroll-mt-24">
+        <Card className="p-6 md:p-8 space-y-5">
+          <div className="border-b border-slate-100 pb-4 flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-indigo-50 text-primary flex items-center justify-center">
+              <Plug size={18} />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900 tracking-tight">
+                Integrations
+              </h3>
+              <p className="text-xs text-slate-400">
+                Connect external apps and services to streamline your workflow.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {integrations.map((integration) => (
+              <IntegrationCard
+                key={integration.id}
+                name={integration.name}
+                icon={integration.icon}
+                description={integration.description}
+                connected={integration.connected}
+                onConnect={integration.onConnect}
+                onDisconnect={integration.onDisconnect}
+                loading={integration.loading}
+                error={integration.error}
+                disabled={integration.disabled}
+                comingSoon={integration.comingSoon}
+              />
+            ))}
+          </div>
+        </Card>
+      </section>
+
+      {/* 5. Notification Preferences Form */}
       <form onSubmit={handleSave}>
         <Card className="p-6 md:p-8 space-y-6">
           <div className="border-b border-slate-100 pb-4 flex items-center gap-3">

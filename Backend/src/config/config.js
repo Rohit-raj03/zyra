@@ -9,6 +9,9 @@ export const config = {
   REFRESH_TOKEN_SECRET: process.env.REFRESH_TOKEN_SECRET,
   ACCESS_TOKEN_EXPIRES_IN: process.env.ACCESS_TOKEN_EXPIRES_IN || "15m",
   REFRESH_TOKEN_EXPIRES_IN: process.env.REFRESH_TOKEN_EXPIRES_IN || "7d",
+  FRONTEND_URL: (process.env.FRONTEND_URL || process.env.CLIENT_URL || "http://localhost:5173")
+    .trim()
+    .replace(/\/+$/, ""),
   CLIENT_URL: process.env.CLIENT_URL
     ? process.env.CLIENT_URL.trim().replace(/\/+$/, "")
     : "http://localhost:5173",
@@ -32,6 +35,9 @@ export const config = {
   GOOGLE_CALLBACK_URL:
     process.env.GOOGLE_CALLBACK_URL ||
     `${(process.env.CLIENT_URL || "http://localhost:5173").trim().replace(/\/+$/, "")}/auth/google/callback`,
+  GOOGLE_CALENDAR_REFRESH_TOKEN: process.env.GOOGLE_CALENDAR_REFRESH_TOKEN || "",
+  GOOGLE_CALENDAR_ID: process.env.GOOGLE_CALENDAR_ID || "primary",
+  TOKEN_ENCRYPTION_KEY: process.env.TOKEN_ENCRYPTION_KEY || "",
   SMTP_HOST: process.env.SMTP_HOST,
   SMTP_PORT: Number(process.env.SMTP_PORT) || 587,
   SMTP_SECURE: process.env.SMTP_SECURE === "true",

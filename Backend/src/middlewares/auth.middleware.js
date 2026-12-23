@@ -53,7 +53,7 @@ export const protect = async (req, res, next) => {
       });
     }
 
-    // Attach user to request (excluding password, refreshToken, and reset tokens)
+    // Attach user to request (excluding password, refreshToken, googleRefreshToken, and reset tokens)
     const user = await UserModel.findById(userId)
       .select("-password -refreshToken -resetPasswordToken -resetPasswordExpires")
       .lean();
@@ -64,6 +64,9 @@ export const protect = async (req, res, next) => {
         message: "User session expired or user no longer exists.",
       });
     }
+
+    const isGoogleCalendarConnected = Boolean(user.googleRefreshToken);
+    delete user.googleRefreshToken;
 
     if (!user.isActive) {
       return res.status(403).json({
@@ -105,6 +108,7 @@ export const protect = async (req, res, next) => {
       ...user,
       id: user.id || user._id,
       status: user.status || deriveUserStatus(user),
+      isGoogleCalendarConnected,
     };
     return next();
   } catch (error) {

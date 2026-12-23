@@ -38,6 +38,11 @@ const userSchema = new mongoose.Schema(
       sparse: true,
     },
 
+    googleRefreshToken: {
+      type: String,
+      default: "",
+    },
+
     isEmailVerified: {
       type: Boolean,
       default: false,
@@ -212,6 +217,7 @@ userSchema.methods.toJSON = function () {
   const userObject = this.toObject();
   delete userObject.password;
   delete userObject.refreshToken;
+  delete userObject.googleRefreshToken;
   delete userObject.resetPasswordToken;
   delete userObject.resetPasswordExpires;
   return userObject;

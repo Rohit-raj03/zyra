@@ -6,6 +6,9 @@ import {
   refreshAccessToken,
   logoutUser,
   getMe,
+  connectGoogleCalendar,
+  googleCalendarCallback,
+  disconnectGoogleCalendar,
   forgotPassword,
   resetPassword,
 } from "../controllers/auth.controller.js";
@@ -22,6 +25,8 @@ const router = express.Router();
 router.post("/register", authRateLimiter, registerUser);
 router.post("/login", authRateLimiter, loginUser);
 router.post("/google", authRateLimiter, googleAuthUser);
+router.get("/google/calendar/connect", connectGoogleCalendar);
+router.get("/google/callback", googleCalendarCallback);
 router.post(
   "/refresh-token",
   refreshRateLimiter,
@@ -35,5 +40,6 @@ router.post("/reset-password", passwordResetRateLimiter, resetPassword);
 
 // Protected Authentication Routes
 router.get("/me", protect, getMe);
+router.post("/google/calendar/disconnect", protect, disconnectGoogleCalendar);
 
 export default router;

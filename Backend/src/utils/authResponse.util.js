@@ -28,6 +28,7 @@ export const formatAuthResponse = (
     timezone: user.timezone,
     twoFactorEnabled: user.twoFactorEnabled,
     isEmailVerified: user.isEmailVerified,
+    isGoogleCalendarConnected: Boolean(user.googleRefreshToken),
     passwordChangedAt: user.passwordChangedAt || null,
     notificationPreferences: user.notificationPreferences || {
       assignedTasks: true,

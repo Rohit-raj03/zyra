@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import UserModel from "../models/user.model.js";
 import config from "../config/config.js";
 import {
@@ -9,6 +10,11 @@ import {
   verifyRefreshToken,
 } from "../utils/generateToken.js";
 import authService, { hashRefreshToken } from "../services/auth.service.js";
+import {
+  generateCalendarConnectUrl,
+  exchangeCodeForTokens,
+} from "../services/google-auth.service.js";
+import { encryptToken } from "../utils/tokenCrypto.util.js";
 import { sendEmail } from "../services/email/email.service.js";
 import { forgotPasswordTemplate } from "../services/email/templates/password-reset.template.js";
 import { formatAuthResponse } from "../utils/authResponse.util.js";
@@ -226,6 +232,7 @@ export const getMe = asyncHandler(async (req, res) => {
   const {
     password: _password,
     refreshToken: _refreshToken,
+    googleRefreshToken: _googleRefreshToken,
     resetPasswordToken: _resetPasswordToken,
     resetPasswordExpires: _resetPasswordExpires,
     tokenVersion: _tokenVersion,
@@ -237,12 +244,199 @@ export const getMe = asyncHandler(async (req, res) => {
     ...safeUser,
     id: safeUser.id || safeUser._id,
     status: safeUser.status || deriveStatus(safeUser),
+    isGoogleCalendarConnected: Boolean(
+      safeUser.isGoogleCalendarConnected ?? _googleRefreshToken
+    ),
   };
 
   return res.status(200).json({
     success: true,
     user,
   });
+});
+
+/**
+ * @desc    Disconnect Google Calendar for the authenticated user
+ * @route   POST /api/auth/google/calendar/disconnect
+ * @access  Private
+ */
+export const disconnectGoogleCalendar = asyncHandler(async (req, res) => {
+  await UserModel.findByIdAndUpdate(req.user._id, {
+    $set: { googleRefreshToken: "" },
+  });
+
+  return res.status(200).json({
+    success: true,
+    isGoogleCalendarConnected: false,
+    message: "Google Calendar disconnected.",
+  });
+});
+
+const getCalendarStateCookieOptions = (req) => {
+  const isTest = process.env.NODE_ENV === "test";
+  const forwardedProto = String(req?.headers?.["x-forwarded-proto"] || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  const isHttps =
+    !isTest &&
+    (Boolean(req?.secure) ||
+      forwardedProto === "https" ||
+      process.env.NODE_ENV === "production");
+
+  return {
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: "lax",
+    path: "/api/auth/google",
+    maxAge: 10 * 60 * 1000, // 10 minutes
+  };
+};
+
+const resolveRequestUserId = (req) => {
+  if (req.user?._id) return String(req.user._id);
+
+  if (req.headers?.authorization?.startsWith("Bearer ")) {
+    try {
+      const token = req.headers.authorization.split(" ")[1];
+      const decoded = verifyAccessToken(token);
+      return String(decoded.userId || decoded.id || "");
+    } catch {
+      // Fall through to cookie checks
+    }
+  }
+
+  if (req.cookies?.accessToken) {
+    try {
+      const decoded = verifyAccessToken(req.cookies.accessToken);
+      return String(decoded.userId || decoded.id || "");
+    } catch {
+      // Fall through to refresh cookie
+    }
+  }
+
+  if (req.cookies?.refreshToken) {
+    try {
+      const decoded = verifyRefreshToken(req.cookies.refreshToken);
+      return String(decoded.userId || decoded.id || "");
+    } catch {
+      return "";
+    }
+  }
+
+  return "";
+};
+
+/**
+ * @desc    Initiate Google Calendar OAuth 2.0 consent redirect
+ * @route   GET /api/auth/google/calendar/connect
+ * @access  Private (via session cookie or Bearer token)
+ */
+export const connectGoogleCalendar = asyncHandler(async (req, res) => {
+  const frontendUrl = config.FRONTEND_URL || config.CLIENT_URL;
+  const userId = resolveRequestUserId(req);
+
+  if (!userId) {
+    return res.redirect(`${frontendUrl}/login`);
+  }
+
+  const user = await UserModel.findById(userId)
+    .select("isActive approvalStatus")
+    .lean();
+
+  if (!user || !user.isActive || user.approvalStatus !== "approved") {
+    return res.redirect(`${frontendUrl}/login`);
+  }
+
+  const nonce = crypto.randomBytes(24).toString("hex");
+  const state = jwt.sign(
+    { userId, nonce, purpose: "google_calendar_connect" },
+    config.ACCESS_TOKEN_SECRET,
+    { algorithm: "HS256", expiresIn: "10m" }
+  );
+
+  res.cookie("gc_oauth_nonce", nonce, getCalendarStateCookieOptions(req));
+
+  try {
+    const authUrl = generateCalendarConnectUrl(state);
+    return res.redirect(authUrl);
+  } catch (err) {
+    console.error("[google-calendar] Failed to build OAuth URL:", err.message);
+    return res.redirect(`${frontendUrl}/settings?calendar=error#integrations`);
+  }
+});
+
+/**
+ * @desc    Handle Google Calendar OAuth 2.0 callback & store refresh token
+ * @route   GET /api/auth/google/callback
+ * @access  Public (protected by signed state + HttpOnly nonce cookie)
+ */
+export const googleCalendarCallback = asyncHandler(async (req, res) => {
+  const frontendUrl = config.FRONTEND_URL || config.CLIENT_URL;
+  const clearOpts = { ...getCalendarStateCookieOptions(req) };
+  delete clearOpts.maxAge;
+
+  const { code, state, error: oauthError } = req.query || {};
+  const cookieNonce = req.cookies?.gc_oauth_nonce;
+  res.clearCookie("gc_oauth_nonce", clearOpts);
+
+  if (oauthError || !code || typeof code !== "string" || !state || typeof state !== "string") {
+    return res.redirect(`${frontendUrl}/settings?calendar=error#integrations`);
+  }
+
+  let decodedState;
+  try {
+    decodedState = jwt.verify(state, config.ACCESS_TOKEN_SECRET, {
+      algorithms: ["HS256"],
+    });
+  } catch {
+    return res.redirect(`${frontendUrl}/settings?calendar=error#integrations`);
+  }
+
+  if (
+    decodedState?.purpose !== "google_calendar_connect" ||
+    !decodedState?.userId ||
+    !decodedState?.nonce ||
+    !cookieNonce
+  ) {
+    return res.redirect(`${frontendUrl}/settings?calendar=error#integrations`);
+  }
+
+  const expectedBuf = Buffer.from(String(decodedState.nonce));
+  const cookieBuf = Buffer.from(String(cookieNonce));
+  const nonceMatches =
+    expectedBuf.length === cookieBuf.length &&
+    crypto.timingSafeEqual(expectedBuf, cookieBuf);
+
+  if (!nonceMatches) {
+    return res.redirect(`${frontendUrl}/settings?calendar=error#integrations`);
+  }
+
+  try {
+    const tokens = await exchangeCodeForTokens(code);
+    const updatePayload = {};
+    if (tokens?.refresh_token) {
+      updatePayload.googleRefreshToken = encryptToken(tokens.refresh_token);
+    }
+
+    if (Object.keys(updatePayload).length > 0) {
+      await UserModel.findByIdAndUpdate(decodedState.userId, {
+        $set: updatePayload,
+      });
+    } else {
+      const existing = await UserModel.findById(decodedState.userId)
+        .select("googleRefreshToken")
+        .lean();
+      if (!existing?.googleRefreshToken) {
+        return res.redirect(`${frontendUrl}/settings?calendar=error#integrations`);
+      }
+    }
+
+    return res.redirect(`${frontendUrl}/settings?calendar=connected#integrations`);
+  } catch (err) {
+    console.error("[google-calendar] OAuth callback failed:", err.message);
+    return res.redirect(`${frontendUrl}/settings?calendar=error#integrations`);
+  }
 });
 
 /**
@@ -403,6 +597,9 @@ export default {
   refreshAccessToken,
   logoutUser,
   getMe,
+  connectGoogleCalendar,
+  googleCalendarCallback,
+  disconnectGoogleCalendar,
   forgotPassword,
   resetPassword,
 };
